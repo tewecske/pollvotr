@@ -2,6 +2,7 @@ package httpadapter
 
 import (
 	"errors"
+	"maps"
 	"net/http"
 	"strconv"
 	"strings"
@@ -19,6 +20,9 @@ type PollFormView struct {
 	Options    []PollFormOption
 	Multiple   bool
 	MaxChoices string
+	// Version and BackURL are set on the settings form.
+	Version string
+	BackURL string
 }
 
 // PollFormOption is one option input.
@@ -139,7 +143,9 @@ func (h *pollHandler) create(writer http.ResponseWriter, request *http.Request) 
 	options := request.PostForm["option"]
 	multiple := request.PostFormValue("mode") == "multiple"
 	maxText := strings.TrimSpace(request.PostFormValue("max_choices"))
+	settings, settingValues, deadlineOK := parsePollSettings(request)
 	input := service.PollInput{
+		Settings:    settings,
 		Title:       request.PostFormValue("title"),
 		Description: request.PostFormValue("description"),
 		Options:     options,
@@ -149,6 +155,7 @@ func (h *pollHandler) create(writer http.ResponseWriter, request *http.Request) 
 		"title":       input.Title,
 		"description": input.Description,
 	}}
+	maps.Copy(form.Values, settingValues)
 	if maxText != "" {
 		maxChoices, err := strconv.Atoi(maxText)
 		if err != nil {
@@ -156,7 +163,13 @@ func (h *pollHandler) create(writer http.ResponseWriter, request *http.Request) 
 		}
 		input.MaxChoices = maxChoices
 	}
-	poll, err := h.dependencies.Polls.Create(request.Context(), user.ID, input)
+	var poll service.Poll
+	var err error
+	if deadlineOK {
+		poll, err = h.dependencies.Polls.Create(request.Context(), user.ID, input)
+	} else {
+		err = service.ErrInvalidPollDeadline
+	}
 	if err != nil {
 		message := "polls.error.generic"
 		field := ""
@@ -170,6 +183,10 @@ func (h *pollHandler) create(writer http.ResponseWriter, request *http.Request) 
 			message, field = "polls.error.options", "poll-option-1"
 		case errors.Is(err, service.ErrInvalidPollMaxChoices):
 			message, field = "polls.error.max_choices", "poll-max-choices"
+		case errors.Is(err, service.ErrInvalidPollSettings):
+			message, field = "polls.error.settings", "poll-results"
+		case errors.Is(err, service.ErrInvalidPollDeadline):
+			message, field = "polls.error.deadline", "poll-deadline"
 		default:
 			status = http.StatusInternalServerError
 		}

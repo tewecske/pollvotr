@@ -21,6 +21,9 @@ var (
 	// ErrVoteChangeNotAllowed identifies a second vote on a poll that does not
 	// allow changing votes.
 	ErrVoteChangeNotAllowed = errors.New("service: vote change not allowed")
+	// ErrSignInRequired identifies a vote from a guest or visitor on a poll
+	// that only signed-in accounts may vote in.
+	ErrSignInRequired = errors.New("service: sign in required to vote")
 )
 
 // VoteInput is one account's vote.
@@ -52,6 +55,9 @@ type PollView struct {
 	// CanVote is true while the poll is open and the viewer may submit the
 	// form (a first vote, or a change when the poll allows it).
 	CanVote bool
+	// NeedsSignIn is true when the poll is for signed-in accounts only and the
+	// viewer is a guest or a visitor.
+	NeedsSignIn bool
 	// NeedsName is true when the vote form must ask for a display name.
 	NeedsName bool
 	// ShowNames is true when voter names are listed.
@@ -101,7 +107,8 @@ func (s *VoteService) View(ctx context.Context, slug string, viewer User) (PollV
 		}
 		view.HasVoted, view.MyChoices = voted, choices
 	}
-	view.CanVote = !view.Closed && (!view.HasVoted || poll.VoteChange)
+	view.NeedsSignIn = poll.SignedInOnly && (viewer.ID == 0 || viewer.IsGuest)
+	view.CanVote = !view.Closed && !view.NeedsSignIn && (!view.HasVoted || poll.VoteChange)
 	view.NeedsName = view.ShowNames && viewer.ID > 0 && !hasDisplayName(viewer)
 	// A visitor without an account is asked too: submitting creates the guest.
 	if viewer.ID == 0 {
@@ -172,6 +179,9 @@ func (s *VoteService) validate(ctx context.Context, input VoteInput) (Poll, []in
 	}
 	if poll.Closed(s.now()) {
 		return Poll{}, nil, "", ErrPollClosed
+	}
+	if poll.SignedInOnly && (input.User.ID == 0 || input.User.IsGuest) {
+		return Poll{}, nil, "", ErrSignInRequired
 	}
 	known := make(map[int64]bool, len(options))
 	for _, option := range options {

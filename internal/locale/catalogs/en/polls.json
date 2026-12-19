@@ -76,7 +76,7 @@
       "text": "Only for multiple select: from 2 up to the number of options. Leave empty for no maximum."
     },
     "polls.form.names_note": {
-      "text": "Voters' names are shown next to their choices."
+      "text": "Anonymous hides voter names from everyone, including you as the creator. Votes still record the account, so one account casts one vote and can change it; anonymous means not shown, not unknowable to the operator."
     },
     "polls.form.submit": {
       "text": "Create poll"
@@ -113,6 +113,111 @@
     },
     "polls.poll.creator_note": {
       "text": "You created this poll, so you always see the results."
+    },
+    "polls.form.results": {
+      "text": "Results visible"
+    },
+    "polls.form.results_always": {
+      "text": "Always, to everyone with the link"
+    },
+    "polls.form.results_after_vote": {
+      "text": "After the visitor has voted"
+    },
+    "polls.form.results_after_close": {
+      "text": "After the poll closes"
+    },
+    "polls.form.results_help": {
+      "text": "You, the creator, always see the results."
+    },
+    "polls.form.names": {
+      "text": "Voter names"
+    },
+    "polls.form.names_shown": {
+      "text": "Shown next to their choices"
+    },
+    "polls.form.names_anonymous": {
+      "text": "Anonymous: names are not shown"
+    },
+    "polls.form.change": {
+      "text": "Changing a vote"
+    },
+    "polls.form.change_allowed": {
+      "text": "Allowed until the poll closes"
+    },
+    "polls.form.change_locked": {
+      "text": "Not allowed"
+    },
+    "polls.form.who": {
+      "text": "Who can vote"
+    },
+    "polls.form.who_anyone": {
+      "text": "Anyone with the link (guests too)"
+    },
+    "polls.form.who_signed_in": {
+      "text": "Signed-in accounts only"
+    },
+    "polls.form.who_help": {
+      "text": "Guests and visitors see a Sign in to vote button. Guests who already voted keep their votes."
+    },
+    "polls.form.deadline": {
+      "text": "Deadline (UTC, optional)"
+    },
+    "polls.form.deadline_help": {
+      "text": "The poll closes at this date and time in UTC. Leave empty for no deadline."
+    },
+    "polls.error.settings": {
+      "text": "Choose when the results are visible."
+    },
+    "polls.error.deadline": {
+      "text": "Enter a deadline in the future, or leave it empty."
+    },
+    "polls.error.conflict": {
+      "text": "The poll changed in the meantime. Reload the page and try again."
+    },
+    "polls.error.not_closed": {
+      "text": "This poll is not closed."
+    },
+    "polls.error.reopen_deadline": {
+      "text": "The deadline has passed. Enter a new deadline or leave it empty for none."
+    },
+    "polls.settings.title": {
+      "text": "Poll settings | Pollvotr"
+    },
+    "polls.settings.heading": {
+      "text": "Poll settings"
+    },
+    "polls.settings.submit": {
+      "text": "Save settings"
+    },
+    "polls.settings.back": {
+      "text": "Back to the poll"
+    },
+    "polls.poll.deadline": {
+      "text": "Deadline:"
+    },
+    "polls.poll.signed_in_only": {
+      "text": "Only signed-in accounts can vote in this poll."
+    },
+    "polls.poll.anonymous": {
+      "text": "This poll is anonymous: voter names are not shown to anyone."
+    },
+    "polls.manage.heading": {
+      "text": "Manage this poll"
+    },
+    "polls.manage.settings": {
+      "text": "Settings"
+    },
+    "polls.manage.close": {
+      "text": "Close the poll"
+    },
+    "polls.manage.reopen": {
+      "text": "Reopen the poll"
+    },
+    "polls.manage.reopen_deadline": {
+      "text": "New deadline (UTC, optional)"
+    },
+    "polls.manage.reopen_help": {
+      "text": "The deadline has passed: enter a new one, or leave it empty to reopen without a deadline."
     }
   }
 }

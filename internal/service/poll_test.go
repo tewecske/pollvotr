@@ -117,7 +117,7 @@ func (s *pollUsersStub) UpdateUser(_ context.Context, user User, _ int64) (User,
 }
 
 func validPollInput() PollInput {
-	return PollInput{Title: " Lunch? ", Description: "Pick", Options: []string{"Pizza", " Sushi ", "", "Soup"}}
+	return PollInput{Settings: DefaultPollSettings(), Title: " Lunch? ", Description: "Pick", Options: []string{"Pizza", " Sushi ", "", "Soup"}}
 }
 
 func TestPollServiceCreate(t *testing.T) {

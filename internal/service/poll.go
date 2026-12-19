@@ -51,6 +51,17 @@ var (
 	ErrPollNotFound = errors.New("service: poll not found")
 	// ErrPollSlugTaken identifies a slug collision in the store.
 	ErrPollSlugTaken = errors.New("service: poll slug taken")
+	// ErrInvalidPollSettings identifies an unknown results visibility.
+	ErrInvalidPollSettings = errors.New("service: invalid poll settings")
+	// ErrInvalidPollDeadline identifies a new deadline that is not in the future.
+	ErrInvalidPollDeadline = errors.New("service: invalid poll deadline")
+	// ErrNotPollCreator identifies a creator-only action by another account.
+	ErrNotPollCreator = errors.New("service: not the poll creator")
+	// ErrPollNotClosed identifies a reopen of a poll that is open.
+	ErrPollNotClosed = errors.New("service: poll not closed")
+	// ErrReopenNeedsDeadline identifies a reopen of a poll whose deadline has
+	// passed without a new deadline (or an explicit "no deadline").
+	ErrReopenNeedsDeadline = errors.New("service: reopen needs a new deadline")
 )
 
 // Poll is one poll without its options.
@@ -92,8 +103,35 @@ type PollOption struct {
 	Label    string
 }
 
+// PollSettings are the creator options a poll has from creation on and that
+// the creator can change later.
+type PollSettings struct {
+	// Results is one of the PollResults constants.
+	Results      string
+	Anonymous    bool
+	VoteChange   bool
+	SignedInOnly bool
+	// Deadline is a Unix time in the future, or nil for none.
+	Deadline *int64
+}
+
+// DefaultPollSettings returns the design's defaults: results after voting,
+// names shown, vote changes allowed, anyone with the link, no deadline.
+func DefaultPollSettings() PollSettings {
+	return PollSettings{Results: PollResultsAfterVote, VoteChange: true}
+}
+
+// ReopenInput is the creator's input for reopening a closed poll. A poll whose
+// deadline has passed needs ReplaceDeadline: Deadline is then the new deadline
+// or nil for none. Otherwise the existing deadline stays unless replaced.
+type ReopenInput struct {
+	ReplaceDeadline bool
+	Deadline        *int64
+}
+
 // PollInput is the creator's input for a new choice poll.
 type PollInput struct {
+	Settings    PollSettings
 	Title       string
 	Description string
 	Options     []string
@@ -137,6 +175,11 @@ type PollRepository interface {
 	Tally(ctx context.Context, pollID int64, withNames bool) (PollTally, error)
 	ListCreatedPolls(ctx context.Context, userID int64) ([]PollSummary, error)
 	ListVotedPolls(ctx context.Context, userID int64) ([]PollSummary, error)
+	// UpdatePollSettings writes the creator options, closed_at, last activity,
+	// and retention warning of poll when expectedVersion is current and returns
+	// the stored poll. A stale revision or vanished poll reports the
+	// ClassifyStaleWrite outcome.
+	UpdatePollSettings(ctx context.Context, poll Poll, expectedVersion int64) (Poll, error)
 }
 
 // PollTally is the raw count per option.
@@ -195,6 +238,9 @@ func (s *PollService) Create(ctx context.Context, creatorID int64, input PollInp
 	}
 
 	now := s.now().Unix()
+	if err := validatePollSettings(input.Settings, nil, now); err != nil {
+		return Poll{}, err
+	}
 	options := make([]PollOption, len(labels))
 	for i, label := range labels {
 		options[i] = PollOption{Position: i, Label: label}
@@ -212,8 +258,11 @@ func (s *PollService) Create(ctx context.Context, creatorID int64, input PollInp
 			Description:    description,
 			MultiSelect:    input.MultiSelect,
 			MaxChoices:     maxChoices,
-			Results:        PollResultsAfterVote,
-			VoteChange:     true,
+			Results:        input.Settings.Results,
+			Anonymous:      input.Settings.Anonymous,
+			VoteChange:     input.Settings.VoteChange,
+			SignedInOnly:   input.Settings.SignedInOnly,
+			Deadline:       input.Settings.Deadline,
 			LastActivityAt: now,
 			CreatedAt:      now,
 			UpdatedAt:      now,
@@ -228,6 +277,114 @@ func (s *PollService) Create(ctx context.Context, creatorID int64, input PollInp
 		return created, nil
 	}
 	return Poll{}, fmt.Errorf("create poll: %w", ErrPollSlugTaken)
+}
+
+// Settings returns a poll for its creator's settings page.
+func (s *PollService) Settings(ctx context.Context, userID int64, slug string) (Poll, error) {
+	return s.creatorPoll(ctx, userID, slug)
+}
+
+// UpdateSettings changes the creator options of a poll. A deadline unchanged
+// from the stored one may lie in the past; a new one must not. Writes against
+// a stale revision report the ClassifyStaleWrite outcome.
+func (s *PollService) UpdateSettings(ctx context.Context, userID int64, slug string, settings PollSettings, expectedVersion int64) (Poll, error) {
+	poll, err := s.creatorPoll(ctx, userID, slug)
+	if err != nil {
+		return Poll{}, err
+	}
+	now := s.now().Unix()
+	if err := validatePollSettings(settings, poll.Deadline, now); err != nil {
+		return Poll{}, err
+	}
+	poll.Results, poll.Anonymous, poll.VoteChange = settings.Results, settings.Anonymous, settings.VoteChange
+	poll.SignedInOnly, poll.Deadline = settings.SignedInOnly, settings.Deadline
+	poll.LastActivityAt, poll.UpdatedAt = now, now
+	updated, err := s.polls.UpdatePollSettings(ctx, poll, expectedVersion)
+	if err != nil {
+		return Poll{}, fmt.Errorf("update poll settings: %w", err)
+	}
+	return updated, nil
+}
+
+// Close ends voting now. Closing a closed poll does nothing.
+func (s *PollService) Close(ctx context.Context, userID int64, slug string) error {
+	poll, err := s.creatorPoll(ctx, userID, slug)
+	if err != nil {
+		return err
+	}
+	now := s.now()
+	if poll.Closed(now) {
+		return nil
+	}
+	closedAt := now.Unix()
+	poll.ClosedAt = &closedAt
+	poll.LastActivityAt, poll.UpdatedAt = closedAt, closedAt
+	if _, err := s.polls.UpdatePollSettings(ctx, poll, poll.Version); err != nil {
+		return fmt.Errorf("close poll: %w", err)
+	}
+	return nil
+}
+
+// Reopen lets a closed poll accept votes again and resets its retention
+// warning. When the deadline has passed, the input must carry a new deadline
+// or an explicit none.
+func (s *PollService) Reopen(ctx context.Context, userID int64, slug string, input ReopenInput) error {
+	poll, err := s.creatorPoll(ctx, userID, slug)
+	if err != nil {
+		return err
+	}
+	now := s.now().Unix()
+	if !poll.Closed(s.now()) {
+		return ErrPollNotClosed
+	}
+	deadlinePassed := poll.Deadline != nil && *poll.Deadline <= now
+	if deadlinePassed && !input.ReplaceDeadline {
+		return ErrReopenNeedsDeadline
+	}
+	if input.ReplaceDeadline {
+		if input.Deadline != nil && *input.Deadline <= now {
+			return ErrInvalidPollDeadline
+		}
+		poll.Deadline = input.Deadline
+	}
+	poll.ClosedAt, poll.RetentionWarned = nil, nil
+	poll.LastActivityAt, poll.UpdatedAt = now, now
+	if _, err := s.polls.UpdatePollSettings(ctx, poll, poll.Version); err != nil {
+		return fmt.Errorf("reopen poll: %w", err)
+	}
+	return nil
+}
+
+func (s *PollService) creatorPoll(ctx context.Context, userID int64, slug string) (Poll, error) {
+	if userID <= 0 {
+		return Poll{}, ErrInvalidUserID
+	}
+	normalized, ok := NormalizePollSlug(slug)
+	if !ok {
+		return Poll{}, ErrPollNotFound
+	}
+	poll, _, err := s.polls.FindPollBySlug(ctx, normalized)
+	if err != nil {
+		return Poll{}, err
+	}
+	if poll.CreatorID != userID {
+		return Poll{}, ErrNotPollCreator
+	}
+	return poll, nil
+}
+
+// validatePollSettings checks the results visibility and that a deadline is
+// either the stored one or in the future.
+func validatePollSettings(settings PollSettings, stored *int64, now int64) error {
+	switch settings.Results {
+	case PollResultsAlways, PollResultsAfterVote, PollResultsAfterClose:
+	default:
+		return ErrInvalidPollSettings
+	}
+	if settings.Deadline != nil && *settings.Deadline <= now && (stored == nil || *stored != *settings.Deadline) {
+		return ErrInvalidPollDeadline
+	}
+	return nil
 }
 
 // Mine lists the polls an account created and voted in, newest first.

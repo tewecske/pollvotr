@@ -266,6 +266,34 @@ func (r *PollRepository) Tally(ctx context.Context, pollID int64, withNames bool
 	return tally, nil
 }
 
+// UpdatePollSettings writes the creator options, closing state, activity, and
+// retention warning when expectedVersion is current.
+func (r *PollRepository) UpdatePollSettings(ctx context.Context, poll service.Poll, expectedVersion int64) (service.Poll, error) {
+	db, err := r.database(ctx)
+	if err != nil {
+		return service.Poll{}, err
+	}
+	updated, err := scanPoll(db.QueryRowContext(ctx, `
+		UPDATE polls p
+		SET results = $3, anonymous = $4, vote_change = $5, signed_in_only = $6, deadline = $7, closed_at = $8,
+			retention_warned_at = $9, last_activity_at = $10, updated_at = $11, version = version + 1
+		WHERE p.id = $1 AND p.version = $2
+		RETURNING `+pollColumns,
+		poll.ID, expectedVersion, poll.Results, poll.Anonymous, poll.VoteChange, poll.SignedInOnly, poll.Deadline,
+		poll.ClosedAt, poll.RetentionWarned, poll.LastActivityAt, poll.UpdatedAt))
+	if errors.Is(err, sql.ErrNoRows) {
+		var exists bool
+		if err := db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM polls WHERE id = $1)`, poll.ID).Scan(&exists); err != nil {
+			return service.Poll{}, wrapOperation("classify poll update", err)
+		}
+		return service.Poll{}, service.ClassifyStaleWrite(!exists)
+	}
+	if err != nil {
+		return service.Poll{}, wrapOperation("update poll settings", err)
+	}
+	return updated, nil
+}
+
 // ListCreatedPolls lists polls an account created, newest first.
 func (r *PollRepository) ListCreatedPolls(ctx context.Context, userID int64) ([]service.PollSummary, error) {
 	return r.listPolls(ctx, `

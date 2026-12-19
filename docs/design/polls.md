@@ -69,6 +69,19 @@ Set when creating a poll and changeable later:
   signs in through the guest upgrade, keeping their data, and returns to the
   poll. Switching an existing poll to signed-in only keeps the guests' votes
   already cast; the results do not mark them.
+- Deadlines are entered and shown in UTC (the form says so) until date polls
+  bring per-poll time zones. A deadline on create or edit must lie in the
+  future; an unchanged passed deadline may stay.
+- Creator-only routes: `/p/{slug}/settings` (GET, POST with the poll's
+  `version`), `POST /p/{slug}/close`, `POST /p/{slug}/reopen`. Another account
+  gets 403, an unknown slug 404. Reopening a poll whose deadline passed needs a
+  new deadline or an explicit empty one; it also resets the retention warning.
+  Closing is idempotent.
+- "Sign in to vote" is `POST /p/{slug}/sign-in`: it remembers the poll in the
+  `pollvotr_return` cookie and sends a guest to `/guest/upgrade` (a visitor to
+  `/sign-in`); the sign-in callback returns to the poll instead of the home
+  page. The vote form and the vote route enforce the option, so a guest is
+  never created for a signed-in-only poll.
 - The creator always sees the results, whatever the visibility setting.
   "After voting" means the voter sees the results after casting a vote (and on
   later visits).

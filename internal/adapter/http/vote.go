@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/tewecske/pollvotr/internal/locale"
 	"github.com/tewecske/pollvotr/internal/service"
@@ -23,6 +24,16 @@ type PollPageView struct {
 	// HiddenMessage explains why the results are not shown yet.
 	HiddenMessage string
 	IsGuest       bool
+	// Deadline is the deadline in UTC, empty when there is none.
+	Deadline string
+	// SignInURL starts "Sign in to vote"; SettingsURL, CloseURL, and ReopenURL
+	// are the creator's controls.
+	SignInURL   string
+	SettingsURL string
+	CloseURL    string
+	ReopenURL   string
+	// DeadlinePassed asks the reopen form for a new deadline.
+	DeadlinePassed bool
 }
 
 // PollResultView is one option's result row.
@@ -84,6 +95,15 @@ func (h *pollHandler) renderPoll(writer http.ResponseWriter, request *http.Reque
 		Chosen:   map[int64]bool{},
 		Multiple: view.Poll.MultiSelect,
 		IsGuest:  user.IsGuest,
+
+		SignInURL:   mustLocalePath(language, slugPath+"/sign-in"),
+		SettingsURL: mustLocalePath(language, slugPath+"/settings"),
+		CloseURL:    mustLocalePath(language, slugPath+"/close"),
+		ReopenURL:   mustLocalePath(language, slugPath+"/reopen"),
+	}
+	if deadline := view.Poll.Deadline; deadline != nil {
+		pollPage.Deadline = time.Unix(*deadline, 0).UTC().Format("2006-01-02 15:04 UTC")
+		pollPage.DeadlinePassed = view.Closed && *deadline <= time.Now().Unix()
 	}
 	choices := view.MyChoices
 	if again.chosen != nil {
@@ -156,6 +176,9 @@ func (h *pollHandler) vote(writer http.ResponseWriter, request *http.Request) {
 		case errors.Is(err, service.ErrInvalidBallot):
 			message = "votes.error.none"
 			again.alerts = []Alert{{Level: "error", Message: h.auth.translate(language, h.ballotMessage(request))}}
+		case errors.Is(err, service.ErrSignInRequired):
+			again.status = http.StatusForbidden
+			again.alerts = []Alert{{Level: "error", Message: h.auth.translate(language, "votes.error.sign_in")}}
 		case errors.Is(err, service.ErrPollClosed):
 			again.status = http.StatusConflict
 			again.alerts = []Alert{{Level: "error", Message: h.auth.translate(language, "votes.error.closed")}}
