@@ -71,5 +71,5 @@ or for a yes to start it, before the first issue needs it.
 | 3 | merged as #10 on 2026-12-19 |
 | 4 | merged as #11 on 2026-12-19 |
 | 5 | merged as #12 on 2026-12-19 |
-| 6 | in progress |
+| 6 | in review |
 | 7 | not started |

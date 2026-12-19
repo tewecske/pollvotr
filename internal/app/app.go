@@ -300,12 +300,21 @@ func New(database *sql.DB, appConfig config.Config) (*Graph, error) {
 	if err != nil {
 		return nil, fmt.Errorf("construct suspicious account service: %w", err)
 	}
+	mailCatalogs, err := locale.LoadEmbeddedCatalogs()
+	if err != nil {
+		return nil, fmt.Errorf("load mail catalogs: %w", err)
+	}
+	pollRetention, err := service.NewPollRetentionService(pollRepository, mailSender, mailCatalogs, appConfig.PublicURL.String())
+	if err != nil {
+		return nil, fmt.Errorf("construct poll retention service: %w", err)
+	}
 	maintenanceWorker, err := service.NewMaintenanceWorker(
 		service.DefaultMaintenanceInterval,
 		service.MaintenanceJob{Name: service.MaintenanceJobGuestCleanup, Run: guestCleanup.Cleanup},
 		service.MaintenanceJob{Name: service.MaintenanceJobTokenRetention, Run: retentionService.CleanupTokens},
 		service.MaintenanceJob{Name: service.MaintenanceJobUsageRetention, Run: retentionService.CleanupUsageEvents},
 		service.MaintenanceJob{Name: service.MaintenanceJobRateLimitRetention, Run: rateLimitStore.DeleteExpired},
+		service.MaintenanceJob{Name: service.MaintenanceJobPollRetention, Run: pollRetention.Run},
 	)
 	if err != nil {
 		return nil, fmt.Errorf("construct maintenance worker: %w", err)

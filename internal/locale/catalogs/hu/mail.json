@@ -1,0 +1,10 @@
+{
+  "messages": {
+    "mail.poll_retention.subject": {
+      "text": "A(z) \"{title}\" szavazásod {date} napján törlődik"
+    },
+    "mail.poll_retention.body": {
+      "text": "A(z) \"{title}\" szavazásod körülbelül tizenegy hónapja lezárult. A lezárt szavazások a lezárás után egy évvel törlődnek, ezért ez a szavazás a szavazataival együtt {date} napján törlődik.\n\nHa meg szeretnéd tartani, nyisd meg a szavazást, és nyisd újra (vagy hosszabbítsd meg a határidejét) a fenti dátum előtt:\n{link}\n\nHa nem teszel semmit, a szavazás törlődik, és nem állítható vissza."
+    }
+  }
+}

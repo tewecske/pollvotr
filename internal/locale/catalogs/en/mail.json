@@ -1,0 +1,10 @@
+{
+  "messages": {
+    "mail.poll_retention.subject": {
+      "text": "Your poll \"{title}\" will be deleted on {date}"
+    },
+    "mail.poll_retention.body": {
+      "text": "Your poll \"{title}\" has been closed for about eleven months. Closed polls are deleted a year after they closed, so this one will be deleted on {date}, together with its votes.\n\nTo keep it, open the poll and reopen it (or extend its deadline) before that date:\n{link}\n\nIf you do nothing, the poll is removed and cannot be restored."
+    }
+  }
+}

@@ -102,6 +102,8 @@
     "admin.system.job.guest_cleanup": {"text": "Vendégfiók-takarítás"},
     "admin.system.job.token_retention": {"text": "Tokenmegőrzés"},
     "admin.system.job.usage_retention": {"text": "Használati események megőrzése"},
+    "admin.system.job.rate_limit_retention": {"text": "Korlátozási ablakok megőrzése"},
+    "admin.system.job.poll_retention": {"text": "Szavazások megőrzése"},
     "admin.system.config.heading": {"text": "Konfiguráció"},
     "admin.system.config.environment": {"text": "Környezet"},
     "admin.system.config.public_address": {"text": "Figyelési cím"},
