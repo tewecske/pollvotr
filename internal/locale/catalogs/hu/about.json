@@ -1,0 +1,10 @@
+{
+  "messages": {
+    "about.title": {"text": "Névjegy | Pollvotr"},
+    "about.heading": {"text": "A Pollvotr névjegy"},
+    "about.description": {"text": "Szerveroldali Go és HTMX alkalmazás-alap."},
+    "about.icons_heading": {"text": "Ikonok"},
+    "about.icons_credit": {"text": "A témaikonok a Tailwind Labs Heroicons készletét használják, MIT licenc alatt. Copyright (c) Tailwind Labs, Inc."},
+    "about.license_summary": {"text": "Heroicons MIT licenc"}
+  }
+}

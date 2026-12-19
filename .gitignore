@@ -1,0 +1,34 @@
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+/bin/
+/dist/
+/pollvotr
+/coverage.out
+/coverage.html
+/vendor/
+/tmp/
+/node_modules/
+/test-results/
+
+.env
+.env.*
+!.env.example
+
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+
+# Claude Code subagent worktrees
+/.claude/worktrees/
+/.claude/settings.local.json
+
+# Browser spec account pool: provider credentials and storage states
+/tests/browser/.auth/

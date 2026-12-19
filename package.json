@@ -1,0 +1,16 @@
+{
+  "name": "pollvotr-browser-tests",
+  "private": true,
+  "scripts": {
+    "build:css": "tailwindcss -i ./static/src/app.css -o ./static/app.css --minify && cp ./node_modules/htmx.org/dist/htmx.min.js ./static/htmx.min.js",
+    "check:assets": "test -s ./static/app.css && test -s ./static/app.js && test -s ./static/htmx.min.js",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@tailwindcss/cli": "4.3.3",
+    "daisyui": "5.7.37",
+    "htmx.org": "2.0.10",
+    "tailwindcss": "4.3.3"
+  }
+}

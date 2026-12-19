@@ -1,0 +1,114 @@
+# SETUP.txt - any Linux server with Docker or Podman, PostgreSQL, systemd.
+# Requires the goweb deployment from goweb's deploy/SETUP.txt on this server
+# (containers goweb-hydra and goweb-provider, /etc/cloudflared/config.yml) and
+# everything in PREPARE.txt (image, DNS route).
+# Run in ONE shell on the server. Lines starting with "# EDIT" need your value.
+# Everything else: paste as is.
+
+
+# ===== 0. Variables =====
+# EDIT:
+export BASE_DOMAIN=example.com
+export ADMIN_EMAIL=you@example.com
+export POLLVOTR_IMAGE=ghcr.io/tewecske/pollvotr:sha-REPLACE_WITH_COMMIT_SHA
+export RESEND_API_KEY=re_xxxxxxxxxxxxxxxxxxxxxxxxxxxx
+export CONTAINER_ENGINE=docker
+export PSQL="sudo -u postgres psql -X -v ON_ERROR_STOP=1"
+export PG_HOST=127.0.0.1
+export PG_PORT=5432
+# no edit needed:
+export SSO_HOST=sso.$BASE_DOMAIN
+export AUTH_HOST=auth.$BASE_DOMAIN
+export APP_HOST=pollvotr.$BASE_DOMAIN
+export APP_PORT=28091
+export MAIL_FROM=no-reply@$BASE_DOMAIN
+export ENV_DIR=$HOME/.pollvotr
+
+
+# ===== 1. Code and secret directory =====
+git clone https://github.com/tewecske/pollvotr.git $HOME/pollvotr
+cd $HOME/pollvotr
+install -d -m 700 $ENV_DIR
+umask 077
+
+
+# ===== 2. Generate secrets (run steps 2 to 5 without closing the shell) =====
+export APP_DB_PW=$(openssl rand -hex 24)
+export APP_SESSION_SECRET=$(openssl rand -hex 32)
+
+
+# ===== 3. PostgreSQL role and database =====
+$PSQL -d postgres <<SQL
+CREATE ROLE pollvotr LOGIN PASSWORD '$APP_DB_PW';
+CREATE DATABASE pollvotr OWNER pollvotr;
+REVOKE CONNECT ON DATABASE pollvotr FROM PUBLIC;
+SQL
+
+
+# ===== 4. Register pollvotr in Hydra =====
+deploy/register-client.sh pollvotr "Pollvotr" https://$APP_HOST > $ENV_DIR/pollvotr.creds
+cat $ENV_DIR/pollvotr.creds | sed 's/SECRET=.*/SECRET=(hidden)/'
+
+
+# ===== 5. Environment file =====
+cat > $ENV_DIR/pollvotr.env <<EOF
+POLLVOTR_ENV=production
+POLLVOTR_HTTP_ADDR=127.0.0.1:$APP_PORT
+POLLVOTR_PUBLIC_URL=https://$APP_HOST
+POLLVOTR_SESSION_COOKIE_SECURE=true
+POLLVOTR_TRUSTED_PROXY=127.0.0.1
+POLLVOTR_DATABASE_URL=postgres://pollvotr:$APP_DB_PW@$PG_HOST:$PG_PORT/pollvotr?sslmode=disable
+POLLVOTR_SESSION_SECRET=$APP_SESSION_SECRET
+POLLVOTR_SESSION_LIFETIME=8h
+POLLVOTR_SSO_ISSUER_URL=https://$SSO_HOST
+POLLVOTR_SSO_ACCOUNT_URL=https://$AUTH_HOST/en/account/settings
+POLLVOTR_RESEND_API_KEY=$RESEND_API_KEY
+POLLVOTR_MAIL_FROM=$MAIL_FROM
+$(cat $ENV_DIR/pollvotr.creds)
+EOF
+chmod 600 $ENV_DIR/*
+
+
+# ===== 6. Start pollvotr =====
+deploy/run-pollvotr.sh start $ENV_DIR/pollvotr.env
+sleep 5
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:$APP_PORT/healthz
+# expected: 200
+
+
+# ===== 7. Cloudflare Tunnel route =====
+sudo sed -i "s#  - service: http_status:404#  - hostname: $APP_HOST\n    service: http://127.0.0.1:$APP_PORT\n  - service: http_status:404#" /etc/cloudflared/config.yml
+sudo grep -A1 "hostname: $APP_HOST" /etc/cloudflared/config.yml
+sudo systemctl restart cloudflared
+sleep 5
+curl -s -o /dev/null -w '%{http_code}\n' https://$APP_HOST/healthz
+# expected: service: http://127.0.0.1:28091 and 200
+
+
+# ===== 8. First administrator =====
+echo https://$APP_HOST/en/sign-in
+# open that URL, click sign in, sign in at the provider as $ADMIN_EMAIL, you land back in pollvotr
+$PSQL -d pollvotr -c "UPDATE users SET is_admin = TRUE, version = version + 1 WHERE email = lower(btrim('$ADMIN_EMAIL')) AND is_admin = FALSE;"
+# expected: UPDATE 1
+
+
+# ===== 9. Logs =====
+$CONTAINER_ENGINE logs --tail 20 pollvotr
+
+
+# ===== UPDATE TO A NEW IMAGE =====
+# EDIT:
+export POLLVOTR_IMAGE=ghcr.io/tewecske/pollvotr:sha-NEW_COMMIT_SHA
+cd $HOME/pollvotr
+git pull
+deploy/run-pollvotr.sh start $HOME/.pollvotr/pollvotr.env
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:28091/healthz
+
+
+# ===== ROTATE THE CLIENT SECRET =====
+# needs the variables from step 0
+cd $HOME/pollvotr
+deploy/register-client.sh pollvotr "Pollvotr" https://$APP_HOST > $ENV_DIR/pollvotr.creds
+sed -i '/^POLLVOTR_SSO_CLIENT_/d' $ENV_DIR/pollvotr.env
+cat $ENV_DIR/pollvotr.creds >> $ENV_DIR/pollvotr.env
+deploy/run-pollvotr.sh start $ENV_DIR/pollvotr.env
