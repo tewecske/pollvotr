@@ -28,10 +28,31 @@ var (
 
 // VoteInput is one account's vote.
 type VoteInput struct {
-	Slug        string
-	User        User
-	OptionIDs   []int64
+	Slug      string
+	User      User
+	OptionIDs []int64
+	// Answers are a date poll vote: option ID to AnswerNo, AnswerMaybe, or
+	// AnswerYes. A slot left out counts as no.
+	Answers     map[int64]int
 	DisplayName string
+}
+
+// SlotResult is one date poll slot with its counts.
+type SlotResult struct {
+	Option PollOption
+	Yes    int
+	Maybe  int
+	No     int
+	// Best marks the slot with the most yes, then maybe answers, earliest first.
+	Best bool
+	// Mine is the viewer's answer for the slot.
+	Mine int
+}
+
+// BallotRow is one voter's answers per slot, in slot order.
+type BallotRow struct {
+	Name    string
+	Answers []int
 }
 
 // OptionResult is one option with its tally.
@@ -66,6 +87,11 @@ type PollView struct {
 	ShowResults bool
 	Voters      int
 	Results     []OptionResult
+	// MyAnswers are the viewer's date poll answers by option ID.
+	MyAnswers map[int64]int
+	// Slots and Ballots are the date poll results; Ballots only with names.
+	Slots   []SlotResult
+	Ballots []BallotRow
 }
 
 // VoteService records votes and builds poll pages with their results.
@@ -100,7 +126,13 @@ func (s *VoteService) View(ctx context.Context, slug string, viewer User) (PollV
 		Closed:    poll.Closed(s.now()),
 		ShowNames: !poll.Anonymous,
 	}
-	if viewer.ID > 0 {
+	if viewer.ID > 0 && poll.Kind == PollKindDate {
+		answers, voted, err := s.polls.FindAnswers(ctx, poll.ID, viewer.ID)
+		if err != nil {
+			return PollView{}, fmt.Errorf("find answers: %w", err)
+		}
+		view.HasVoted, view.MyAnswers = voted, answers
+	} else if viewer.ID > 0 {
 		choices, voted, err := s.polls.FindVote(ctx, poll.ID, viewer.ID)
 		if err != nil {
 			return PollView{}, fmt.Errorf("find vote: %w", err)
@@ -120,6 +152,9 @@ func (s *VoteService) View(ctx context.Context, slug string, viewer User) (PollV
 		(poll.Results == PollResultsAfterClose && view.Closed)
 	if !view.ShowResults {
 		return view, nil
+	}
+	if poll.Kind == PollKindDate {
+		return s.dateResults(ctx, view)
 	}
 	tally, err := s.polls.Tally(ctx, poll.ID, view.ShowNames)
 	if err != nil {
@@ -142,10 +177,21 @@ func (s *VoteService) View(ctx context.Context, slug string, viewer User) (PollV
 	return view, nil
 }
 
+// checkedVote is a validated vote ready to store.
+type checkedVote struct {
+	poll Poll
+	// ids are a choice poll's chosen options.
+	ids []int64
+	// answers are a date poll's answer for every slot.
+	answers map[int64]int
+	// name is a display name to store, empty when none needs storing.
+	name string
+}
+
 // Check validates a vote without writing anything, so callers can reject bad
 // input before they create a guest account for it.
 func (s *VoteService) Check(ctx context.Context, input VoteInput) error {
-	_, _, _, err := s.validate(ctx, input)
+	_, err := s.validate(ctx, input)
 	return err
 }
 
@@ -153,77 +199,87 @@ func (s *VoteService) Check(ctx context.Context, input VoteInput) error {
 // when the poll allows changes. On a poll that shows names, an account without
 // a display name gets the given one.
 func (s *VoteService) Cast(ctx context.Context, input VoteInput) error {
-	poll, ids, name, err := s.validate(ctx, input)
+	vote, err := s.validate(ctx, input)
 	if err != nil {
 		return err
 	}
-	if name != "" {
+	if vote.name != "" {
 		user := input.User
-		user.DisplayName = &name
+		user.DisplayName = &vote.name
 		if _, err := s.users.UpdateUser(ctx, user, user.Version); err != nil {
 			return fmt.Errorf("store display name: %w", err)
 		}
 	}
-	if err := s.polls.SaveVote(ctx, poll.ID, input.User.ID, ids, s.now().Unix(), poll.VoteChange); err != nil {
-		return err
+	poll, now := vote.poll, s.now().Unix()
+	if poll.Kind == PollKindDate {
+		return s.polls.SaveAnswers(ctx, poll.ID, input.User.ID, vote.answers, now, poll.VoteChange)
 	}
-	return nil
+	return s.polls.SaveVote(ctx, poll.ID, input.User.ID, vote.ids, now, poll.VoteChange)
 }
 
-// validate returns the poll, the deduplicated option IDs, and a display name
-// to store (empty when none needs storing).
-func (s *VoteService) validate(ctx context.Context, input VoteInput) (Poll, []int64, string, error) {
+func (s *VoteService) validate(ctx context.Context, input VoteInput) (checkedVote, error) {
 	poll, options, err := s.find(ctx, input.Slug)
 	if err != nil {
-		return Poll{}, nil, "", err
+		return checkedVote{}, err
 	}
 	if poll.Closed(s.now()) {
-		return Poll{}, nil, "", ErrPollClosed
+		return checkedVote{}, ErrPollClosed
 	}
 	if poll.SignedInOnly && (input.User.ID == 0 || input.User.IsGuest) {
-		return Poll{}, nil, "", ErrSignInRequired
+		return checkedVote{}, ErrSignInRequired
 	}
+	vote := checkedVote{poll: poll}
 	known := make(map[int64]bool, len(options))
 	for _, option := range options {
 		known[option.ID] = true
 	}
-	ids := make([]int64, 0, len(input.OptionIDs))
-	seen := make(map[int64]bool, len(input.OptionIDs))
-	for _, id := range input.OptionIDs {
-		if !known[id] {
-			return Poll{}, nil, "", ErrInvalidBallot
+	if poll.Kind == PollKindDate {
+		vote.answers = make(map[int64]int, len(options))
+		for id, answer := range input.Answers {
+			if !known[id] || answer < AnswerNo || answer > AnswerYes {
+				return checkedVote{}, ErrInvalidBallot
+			}
 		}
-		if !seen[id] {
-			seen[id] = true
-			ids = append(ids, id)
+		for _, option := range options {
+			vote.answers[option.ID] = input.Answers[option.ID]
+		}
+	} else {
+		seen := make(map[int64]bool, len(input.OptionIDs))
+		for _, id := range input.OptionIDs {
+			if !known[id] {
+				return checkedVote{}, ErrInvalidBallot
+			}
+			if !seen[id] {
+				seen[id] = true
+				vote.ids = append(vote.ids, id)
+			}
+		}
+		switch {
+		case len(vote.ids) == 0:
+			return checkedVote{}, ErrInvalidBallot
+		case !poll.MultiSelect && len(vote.ids) != 1:
+			return checkedVote{}, ErrInvalidBallot
+		case poll.MultiSelect && poll.MaxChoices > 0 && len(vote.ids) > poll.MaxChoices:
+			return checkedVote{}, ErrTooManyChoices
 		}
 	}
-	switch {
-	case len(ids) == 0:
-		return Poll{}, nil, "", ErrInvalidBallot
-	case !poll.MultiSelect && len(ids) != 1:
-		return Poll{}, nil, "", ErrInvalidBallot
-	case poll.MultiSelect && poll.MaxChoices > 0 && len(ids) > poll.MaxChoices:
-		return Poll{}, nil, "", ErrTooManyChoices
-	}
-	name := ""
 	if !poll.Anonymous && !hasDisplayName(input.User) {
-		name, err = normalizeDisplayName(input.DisplayName)
+		vote.name, err = normalizeDisplayName(input.DisplayName)
 		if err != nil {
-			return Poll{}, nil, "", err
+			return checkedVote{}, err
 		}
-		if name == "" {
-			return Poll{}, nil, "", ErrDisplayNameRequired
+		if vote.name == "" {
+			return checkedVote{}, ErrDisplayNameRequired
 		}
 	}
 	if input.User.ID > 0 && !poll.VoteChange {
 		if _, voted, err := s.polls.FindVote(ctx, poll.ID, input.User.ID); err != nil {
-			return Poll{}, nil, "", fmt.Errorf("find vote: %w", err)
+			return checkedVote{}, fmt.Errorf("find vote: %w", err)
 		} else if voted {
-			return Poll{}, nil, "", ErrVoteChangeNotAllowed
+			return checkedVote{}, ErrVoteChangeNotAllowed
 		}
 	}
-	return poll, ids, name, nil
+	return vote, nil
 }
 
 func (s *VoteService) find(ctx context.Context, slug string) (Poll, []PollOption, error) {
@@ -236,4 +292,31 @@ func (s *VoteService) find(ctx context.Context, slug string) (Poll, []PollOption
 
 func hasDisplayName(user User) bool {
 	return user.DisplayName != nil && *user.DisplayName != ""
+}
+
+// dateResults fills the slot counts, the best slot, and (with names) the voter
+// by slot rows of a date poll view.
+func (s *VoteService) dateResults(ctx context.Context, view PollView) (PollView, error) {
+	tally, err := s.polls.TallyAnswers(ctx, view.Poll.ID, view.ShowNames)
+	if err != nil {
+		return PollView{}, fmt.Errorf("tally answers: %w", err)
+	}
+	view.Voters = tally.Voters
+	view.Slots = make([]SlotResult, len(view.Options))
+	best := bestSlot(view.Options, tally.Options)
+	for i, option := range view.Options {
+		counted := tally.Options[option.ID]
+		view.Slots[i] = SlotResult{
+			Option: option, Yes: counted.Yes, Maybe: counted.Maybe, No: counted.No,
+			Best: i == best, Mine: view.MyAnswers[option.ID],
+		}
+	}
+	for _, ballot := range tally.Ballots {
+		row := BallotRow{Name: ballot.Name, Answers: make([]int, len(view.Options))}
+		for i, option := range view.Options {
+			row.Answers[i] = ballot.Answers[option.ID]
+		}
+		view.Ballots = append(view.Ballots, row)
+	}
+	return view, nil
 }

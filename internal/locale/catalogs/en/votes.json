@@ -83,6 +83,39 @@
     },
     "votes.error.sign_in": {
       "text": "Sign in to vote in this poll."
+    },
+    "votes.form.time_zone": {
+      "text": "Times are in the time zone"
+    },
+    "votes.form.date_hint": {
+      "text": "Answer yes, maybe, or no for every slot. Slots you skip count as no."
+    },
+    "votes.slot.all_day": {
+      "text": "all day"
+    },
+    "votes.answer.yes": {
+      "text": "Yes"
+    },
+    "votes.answer.maybe": {
+      "text": "Maybe"
+    },
+    "votes.answer.no": {
+      "text": "No"
+    },
+    "votes.results.col_slot": {
+      "text": "Slot"
+    },
+    "votes.results.best": {
+      "text": "Best"
+    },
+    "votes.results.by_voter": {
+      "text": "Answers by voter"
+    },
+    "votes.results.col_voter": {
+      "text": "Voter"
+    },
+    "votes.error.answers": {
+      "text": "Answer yes, maybe, or no for each slot."
     }
   }
 }

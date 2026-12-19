@@ -218,6 +218,48 @@
     },
     "polls.manage.reopen_help": {
       "text": "The deadline has passed: enter a new one, or leave it empty to reopen without a deadline."
+    },
+    "polls.form.kind": {
+      "text": "Poll type"
+    },
+    "polls.form.kind_choice": {
+      "text": "Choice poll"
+    },
+    "polls.form.kind_date": {
+      "text": "Date poll"
+    },
+    "polls.form.title_date": {
+      "text": "Event title"
+    },
+    "polls.form.time_zone": {
+      "text": "Time zone"
+    },
+    "polls.form.time_zone_help": {
+      "text": "An IANA name such as Europe/Budapest. All slots are in this zone; it is shown with every time."
+    },
+    "polls.form.slots": {
+      "text": "Date and time slots"
+    },
+    "polls.form.slots_help": {
+      "text": "Enter 1 to 30 slots. A slot is a date, or a date with a start time and an optional end time. Leave unused rows empty."
+    },
+    "polls.form.slot": {
+      "text": "Slot"
+    },
+    "polls.form.slot_date": {
+      "text": "Date of slot"
+    },
+    "polls.form.slot_start": {
+      "text": "Start time of slot"
+    },
+    "polls.form.slot_end": {
+      "text": "End time of slot"
+    },
+    "polls.error.slots": {
+      "text": "Enter 1 to 30 different slots, each a date with an optional start time and an end time after it."
+    },
+    "polls.error.time_zone": {
+      "text": "Enter a valid time zone name such as Europe/Budapest."
     }
   }
 }

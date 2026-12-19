@@ -13,7 +13,7 @@ import (
 const (
 	// PollKindChoice is a poll with text options.
 	PollKindChoice = "choice"
-	// PollKindDate is a poll with date slots; it arrives with its own issue.
+	// PollKindDate is a poll with date slots answered yes, maybe, or no.
 	PollKindDate = "date"
 
 	// PollResultsAlways shows results to every visitor.
@@ -47,6 +47,11 @@ var (
 	// ErrInvalidPollMaxChoices identifies a maximum outside 2 to the number of
 	// options, or a maximum on a single select poll.
 	ErrInvalidPollMaxChoices = errors.New("service: invalid poll maximum choices")
+	// ErrInvalidPollSlots identifies a wrong number of date slots or a slot
+	// that is malformed or repeated.
+	ErrInvalidPollSlots = errors.New("service: invalid poll slots")
+	// ErrInvalidPollTimeZone identifies a time zone that is not an IANA name.
+	ErrInvalidPollTimeZone = errors.New("service: invalid poll time zone")
 	// ErrPollNotFound identifies an unknown or malformed poll slug.
 	ErrPollNotFound = errors.New("service: poll not found")
 	// ErrPollSlugTaken identifies a slug collision in the store.
@@ -73,7 +78,8 @@ type Poll struct {
 	Title           string
 	Description     string
 	MultiSelect     bool
-	MaxChoices      int // 0 means no maximum
+	MaxChoices      int    // 0 means no maximum
+	TimeZone        string // IANA name, date polls only
 	Results         string
 	Anonymous       bool
 	VoteChange      bool
@@ -95,12 +101,17 @@ func (p Poll) Closed(now time.Time) bool {
 	return p.Deadline != nil && *p.Deadline <= now.Unix()
 }
 
-// PollOption is one choice of a poll.
+// PollOption is one choice of a choice poll or one slot of a date poll. A slot
+// is a local date (YYYY-MM-DD) with an optional start and end time (HH:MM) in
+// the poll's time zone; no start time means all day.
 type PollOption struct {
 	ID       int64
 	PollID   int64
 	Position int
 	Label    string
+	SlotDate string
+	StartsAt string
+	EndsAt   string
 }
 
 // PollSettings are the creator options a poll has from creation on and that
@@ -129,8 +140,12 @@ type ReopenInput struct {
 	Deadline        *int64
 }
 
-// PollInput is the creator's input for a new choice poll.
+// PollInput is the creator's input for a new poll. A date poll sets Kind to
+// PollKindDate and uses TimeZone and Slots instead of Options.
 type PollInput struct {
+	Kind        string
+	TimeZone    string
+	Slots       []SlotInput
 	Settings    PollSettings
 	Title       string
 	Description string
@@ -173,6 +188,15 @@ type PollRepository interface {
 	// Tally counts votes per option and the number of voters; with names it
 	// also lists each option's voters in vote order.
 	Tally(ctx context.Context, pollID int64, withNames bool) (PollTally, error)
+	// FindAnswers returns a date poll vote as option ID to answer (0 no, 1
+	// maybe, 2 yes), and whether a vote exists.
+	FindAnswers(ctx context.Context, pollID, userID int64) (map[int64]int, bool, error)
+	// SaveAnswers records or replaces one account's date poll vote; it
+	// follows SaveVote's rules.
+	SaveAnswers(ctx context.Context, pollID, userID int64, answers map[int64]int, now int64, allowChange bool) error
+	// TallyAnswers counts yes, maybe, and no per slot; with names it also
+	// lists every voter's answers in vote order.
+	TallyAnswers(ctx context.Context, pollID int64, withNames bool) (DateTally, error)
 	ListCreatedPolls(ctx context.Context, userID int64) ([]PollSummary, error)
 	ListVotedPolls(ctx context.Context, userID int64) ([]PollSummary, error)
 	// UpdatePollSettings writes the creator options, closed_at, last activity,
@@ -209,7 +233,7 @@ func NewPollService(polls PollRepository) (*PollService, error) {
 	return &PollService{polls: polls, now: time.Now}, nil
 }
 
-// Create validates input and stores a new choice poll owned by creatorID.
+// Create validates input and stores a new choice or date poll owned by creatorID.
 func (s *PollService) Create(ctx context.Context, creatorID int64, input PollInput) (Poll, error) {
 	if creatorID <= 0 {
 		return Poll{}, ErrInvalidUserID
@@ -222,28 +246,37 @@ func (s *PollService) Create(ctx context.Context, creatorID int64, input PollInp
 	if utf8.RuneCountInString(description) > maxPollDescriptionLength {
 		return Poll{}, ErrInvalidPollDescription
 	}
-	labels, err := normalizePollOptions(input.Options)
-	if err != nil {
-		return Poll{}, err
-	}
-	maxChoices := 0
-	if input.MultiSelect && input.MaxChoices != 0 {
-		if input.MaxChoices < 2 || input.MaxChoices > len(labels) {
+	kind, multiSelect, maxChoices, timeZone := PollKindChoice, input.MultiSelect, 0, ""
+	var options []PollOption
+	if input.Kind == PollKindDate {
+		kind, multiSelect = PollKindDate, false
+		var err error
+		if timeZone, options, err = dateOptions(input.TimeZone, input.Slots); err != nil {
+			return Poll{}, err
+		}
+	} else {
+		labels, err := normalizePollOptions(input.Options)
+		if err != nil {
+			return Poll{}, err
+		}
+		if input.MultiSelect && input.MaxChoices != 0 {
+			if input.MaxChoices < 2 || input.MaxChoices > len(labels) {
+				return Poll{}, ErrInvalidPollMaxChoices
+			}
+			maxChoices = input.MaxChoices
+		}
+		if !input.MultiSelect && input.MaxChoices != 0 {
 			return Poll{}, ErrInvalidPollMaxChoices
 		}
-		maxChoices = input.MaxChoices
-	}
-	if !input.MultiSelect && input.MaxChoices != 0 {
-		return Poll{}, ErrInvalidPollMaxChoices
+		options = make([]PollOption, len(labels))
+		for i, label := range labels {
+			options[i] = PollOption{Position: i, Label: label}
+		}
 	}
 
 	now := s.now().Unix()
 	if err := validatePollSettings(input.Settings, nil, now); err != nil {
 		return Poll{}, err
-	}
-	options := make([]PollOption, len(labels))
-	for i, label := range labels {
-		options[i] = PollOption{Position: i, Label: label}
 	}
 	for range pollSlugAttempts {
 		slug, err := newPollSlug()
@@ -253,16 +286,17 @@ func (s *PollService) Create(ctx context.Context, creatorID int64, input PollInp
 		poll := Poll{
 			Slug:           slug,
 			CreatorID:      creatorID,
-			Kind:           PollKindChoice,
+			Kind:           kind,
 			Title:          title,
 			Description:    description,
-			MultiSelect:    input.MultiSelect,
+			MultiSelect:    multiSelect,
 			MaxChoices:     maxChoices,
 			Results:        input.Settings.Results,
 			Anonymous:      input.Settings.Anonymous,
 			VoteChange:     input.Settings.VoteChange,
 			SignedInOnly:   input.Settings.SignedInOnly,
 			Deadline:       input.Settings.Deadline,
+			TimeZone:       timeZone,
 			LastActivityAt: now,
 			CreatedAt:      now,
 			UpdatedAt:      now,

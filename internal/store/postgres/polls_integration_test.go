@@ -307,3 +307,91 @@ func TestPollRepositoryUpdatePollSettings(t *testing.T) {
 		t.Fatalf("deleted poll error = %v, want not found", err)
 	}
 }
+
+func TestDatePollRepository(t *testing.T) {
+	ctx := context.Background()
+	harness := migratedHarness(t)
+	polls, err := NewPollRepository(harness.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	creator := insertIntegrationUser(t, harness, "creator@example.test")
+	ann := insertIntegrationUser(t, harness, "ann@example.test")
+	bob := insertIntegrationUser(t, harness, "bob@example.test")
+	if _, err := harness.DB.ExecContext(ctx, "UPDATE users SET display_name = 'Ann' WHERE id = $1", ann); err != nil {
+		t.Fatal(err)
+	}
+
+	input := newTestPoll("DATE2M9QRT4VW8B3", creator)
+	input.Kind, input.TimeZone = service.PollKindDate, "Europe/Budapest"
+	slots := []service.PollOption{
+		{Position: 0, SlotDate: "2027-03-01"},
+		{Position: 1, SlotDate: "2027-03-02", StartsAt: "09:00"},
+		{Position: 2, SlotDate: "2027-03-02", StartsAt: "18:00", EndsAt: "19:30"},
+	}
+	poll, options, err := polls.CreatePoll(ctx, input, slots)
+	if err != nil || len(options) != 3 {
+		t.Fatalf("CreatePoll() = %+v, %+v, %v", poll, options, err)
+	}
+	found, foundOptions, err := polls.FindPollBySlug(ctx, input.Slug)
+	if err != nil || found.Kind != service.PollKindDate || found.TimeZone != "Europe/Budapest" || len(foundOptions) != 3 {
+		t.Fatalf("FindPollBySlug() = %+v, %+v, %v", found, foundOptions, err)
+	}
+	for i, want := range slots {
+		got := foundOptions[i]
+		if got.SlotDate != want.SlotDate || got.StartsAt != want.StartsAt || got.EndsAt != want.EndsAt || got.Label != "" {
+			t.Errorf("slot %d = %+v, want %+v", i, got, want)
+		}
+	}
+	listed, err := polls.ListCreatedPolls(ctx, creator)
+	if err != nil || len(listed) != 1 || listed[0].Poll.TimeZone != "Europe/Budapest" {
+		t.Fatalf("ListCreatedPolls() = %+v, %v", listed, err)
+	}
+
+	annAnswers := map[int64]int{options[0].ID: service.AnswerYes, options[1].ID: service.AnswerMaybe, options[2].ID: service.AnswerNo}
+	if err := polls.SaveAnswers(ctx, poll.ID, ann, annAnswers, 200, true); err != nil {
+		t.Fatalf("SaveAnswers() error = %v", err)
+	}
+	bobAnswers := map[int64]int{options[0].ID: service.AnswerYes, options[1].ID: service.AnswerNo, options[2].ID: service.AnswerNo}
+	if err := polls.SaveAnswers(ctx, poll.ID, bob, bobAnswers, 201, false); err != nil {
+		t.Fatalf("SaveAnswers(bob) error = %v", err)
+	}
+	if err := polls.SaveAnswers(ctx, poll.ID, bob, bobAnswers, 202, false); !errors.Is(err, service.ErrVoteChangeNotAllowed) {
+		t.Fatalf("second vote without changes error = %v, want ErrVoteChangeNotAllowed", err)
+	}
+	// Changing replaces every answer.
+	annAnswers[options[2].ID] = service.AnswerYes
+	if err := polls.SaveAnswers(ctx, poll.ID, ann, annAnswers, 203, true); err != nil {
+		t.Fatalf("changing answers error = %v", err)
+	}
+	if err := polls.SaveAnswers(ctx, poll.ID, ann, map[int64]int{999999: service.AnswerYes}, 204, true); !errors.Is(err, service.ErrInvalidBallot) {
+		t.Fatalf("unknown slot error = %v, want ErrInvalidBallot", err)
+	}
+
+	mine, voted, err := polls.FindAnswers(ctx, poll.ID, ann)
+	if err != nil || !voted || len(mine) != 3 || mine[options[2].ID] != service.AnswerYes {
+		t.Fatalf("FindAnswers() = %v, %v, %v", mine, voted, err)
+	}
+	if _, voted, err := polls.FindAnswers(ctx, poll.ID, creator); err != nil || voted {
+		t.Fatalf("FindAnswers() for a non-voter = %v, %v", voted, err)
+	}
+	tally, err := polls.TallyAnswers(ctx, poll.ID, true)
+	if err != nil || tally.Voters != 2 || len(tally.Ballots) != 2 {
+		t.Fatalf("TallyAnswers() = %+v, %v", tally, err)
+	}
+	if got := tally.Options[options[0].ID]; got != (service.SlotTally{Yes: 2}) {
+		t.Errorf("slot 0 = %+v, want 2 yes", got)
+	}
+	if got := tally.Options[options[1].ID]; got != (service.SlotTally{Maybe: 1, No: 1}) {
+		t.Errorf("slot 1 = %+v, want 1 maybe and 1 no", got)
+	}
+	if got := tally.Options[options[2].ID]; got != (service.SlotTally{Yes: 1, No: 1}) {
+		t.Errorf("slot 2 = %+v, want 1 yes and 1 no", got)
+	}
+	if tally.Ballots[0].Name != "Ann" || tally.Ballots[0].Answers[options[1].ID] != service.AnswerMaybe || tally.Ballots[1].Name != "" {
+		t.Errorf("ballots = %+v, want Ann first with her answers", tally.Ballots)
+	}
+	if hidden, err := polls.TallyAnswers(ctx, poll.ID, false); err != nil || hidden.Voters != 2 || len(hidden.Ballots) != 0 {
+		t.Errorf("TallyAnswers(no names) = %+v, %v", hidden, err)
+	}
+}

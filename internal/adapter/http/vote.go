@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/tewecske/pollvotr/internal/locale"
@@ -34,6 +35,36 @@ type PollPageView struct {
 	ReopenURL   string
 	// DeadlinePassed asks the reopen form for a new deadline.
 	DeadlinePassed bool
+
+	// Date poll state.
+	IsDate   bool
+	TimeZone string
+	Slots    []SlotView
+	Ballots  []BallotView
+}
+
+// SlotView is one date poll slot: its label in the poll's time zone, the vote
+// form's current answer, and its counts.
+type SlotView struct {
+	ID    int64
+	Label string
+	Mine  int
+	Yes   string
+	Maybe string
+	No    string
+	Best  bool
+}
+
+// BallotView is one voter's row of the voter by slot table.
+type BallotView struct {
+	Name  string
+	Cells []BallotCell
+}
+
+// BallotCell is one answer of a ballot row.
+type BallotCell struct {
+	Text  string
+	Class string
 }
 
 // PollResultView is one option's result row.
@@ -55,6 +86,7 @@ type voteRender struct {
 	alerts      []Alert
 	form        FormData
 	chosen      []int64
+	answers     map[int64]int
 	displayName string
 	user        *service.User
 }
@@ -113,6 +145,15 @@ func (h *pollHandler) renderPoll(writer http.ResponseWriter, request *http.Reque
 		pollPage.Chosen[id] = true
 	}
 	pollPage.DisplayName = again.displayName
+	if view.Poll.Kind == service.PollKindDate {
+		h.fillDatePage(pollPage, page.Labels, view, again.answers)
+		if view.ShowResults {
+			pollPage.Total = h.auth.translateWith(language, "votes.results.total", map[string]string{"count": strconv.Itoa(view.Voters)})
+		}
+		page.Poll = pollPage
+		h.render(writer, request, page, max(again.status, http.StatusOK))
+		return
+	}
 	switch {
 	case !view.Poll.MultiSelect:
 		pollPage.Hint = page.Labels["votes_form_single_hint"]
@@ -157,12 +198,30 @@ func (h *pollHandler) vote(writer http.ResponseWriter, request *http.Request) {
 		}
 	}
 	name := request.PostFormValue("display_name")
-	input := service.VoteInput{Slug: request.PathValue("slug"), OptionIDs: chosen, DisplayName: name}
+	answers := map[int64]int{}
+	for key, values := range request.PostForm {
+		idText, found := strings.CutPrefix(key, "answer_")
+		id, err := strconv.ParseInt(idText, 10, 64)
+		if !found || err != nil || len(values) == 0 {
+			continue
+		}
+		switch values[0] {
+		case "yes":
+			answers[id] = service.AnswerYes
+		case "maybe":
+			answers[id] = service.AnswerMaybe
+		case "no":
+			answers[id] = service.AnswerNo
+		default:
+			answers[id] = -1 // rejected by the service as an invalid ballot
+		}
+	}
+	input := service.VoteInput{Slug: request.PathValue("slug"), OptionIDs: chosen, Answers: answers, DisplayName: name}
 	user, signedIn := h.auth.currentUser(request)
 	input.User = user
 
 	fail := func(err error, account *service.User) {
-		again := voteRender{status: http.StatusUnprocessableEntity, chosen: chosen, displayName: name, user: account}
+		again := voteRender{status: http.StatusUnprocessableEntity, chosen: chosen, answers: answers, displayName: name, user: account}
 		message := ""
 		switch {
 		case errors.Is(err, service.ErrPollNotFound):
@@ -205,7 +264,7 @@ func (h *pollHandler) vote(writer http.ResponseWriter, request *http.Request) {
 		result, err := h.dependencies.GuestCreator.Create(request.Context(), requestOrigin(request), "light")
 		if errors.Is(err, service.ErrRateLimited) {
 			h.renderPoll(writer, request, voteRender{
-				status: http.StatusTooManyRequests, chosen: chosen, displayName: name,
+				status: http.StatusTooManyRequests, chosen: chosen, answers: answers, displayName: name,
 				alerts: []Alert{{Level: "error", Message: h.auth.translate(language, "votes.error.rate_limited")}},
 			})
 			return
@@ -230,6 +289,11 @@ func (h *pollHandler) vote(writer http.ResponseWriter, request *http.Request) {
 
 // ballotMessage picks the message for a vote with no or too few options.
 func (h *pollHandler) ballotMessage(request *http.Request) string {
+	for key := range request.PostForm {
+		if strings.HasPrefix(key, "answer_") {
+			return "votes.error.answers"
+		}
+	}
 	if len(request.PostForm["option"]) > 1 {
 		return "votes.error.single"
 	}
@@ -242,4 +306,64 @@ func (h *pollHandler) tooMany(language locale.Code, request *http.Request) strin
 		max = strconv.Itoa(view.Poll.MaxChoices)
 	}
 	return h.auth.translateWith(language, "votes.error.too_many", map[string]string{"max": max})
+}
+
+// fillDatePage builds the date poll state of the page: slot labels in the
+// poll's time zone, the viewer's answers, the counts, and the voter table.
+func (h *pollHandler) fillDatePage(page *PollPageView, labels map[string]string, view service.PollView, retry map[int64]int) {
+	page.IsDate = true
+	page.TimeZone = view.Poll.TimeZone
+	mine := view.MyAnswers
+	if retry != nil {
+		mine = retry
+	}
+	counts := map[int64]service.SlotResult{}
+	for _, slot := range view.Slots {
+		counts[slot.Option.ID] = slot
+	}
+	for _, option := range view.Options {
+		slot := counts[option.ID]
+		page.Slots = append(page.Slots, SlotView{
+			ID:    option.ID,
+			Label: slotLabel(option, labels["votes_slot_all_day"]),
+			Mine:  mine[option.ID],
+			Yes:   strconv.Itoa(slot.Yes),
+			Maybe: strconv.Itoa(slot.Maybe),
+			No:    strconv.Itoa(slot.No),
+			Best:  slot.Best,
+		})
+	}
+	if view.ShowResults {
+	} else if view.Poll.Results == service.PollResultsAfterClose {
+		page.HiddenMessage = labels["votes_results_hidden_after_close"]
+	} else {
+		page.HiddenMessage = labels["votes_results_hidden_after_vote"]
+	}
+	for _, ballot := range view.Ballots {
+		row := BallotView{Name: ballot.Name}
+		for _, answer := range ballot.Answers {
+			switch answer {
+			case service.AnswerYes:
+				row.Cells = append(row.Cells, BallotCell{Text: labels["votes_answer_yes"], Class: "badge-success"})
+			case service.AnswerMaybe:
+				row.Cells = append(row.Cells, BallotCell{Text: labels["votes_answer_maybe"], Class: "badge-warning"})
+			default:
+				row.Cells = append(row.Cells, BallotCell{Text: labels["votes_answer_no"], Class: "badge-ghost"})
+			}
+		}
+		page.Ballots = append(page.Ballots, row)
+	}
+}
+
+// slotLabel writes a slot as "2027-01-12", "2027-01-12 18:00", or
+// "2027-01-12 18:00-19:30"; all day slots add the all day label.
+func slotLabel(option service.PollOption, allDay string) string {
+	switch {
+	case option.StartsAt == "":
+		return option.SlotDate + " (" + allDay + ")"
+	case option.EndsAt == "":
+		return option.SlotDate + " " + option.StartsAt
+	default:
+		return option.SlotDate + " " + option.StartsAt + "\u2013" + option.EndsAt
+	}
 }

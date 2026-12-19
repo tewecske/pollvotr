@@ -14,6 +14,9 @@ import (
 // pollFormOptionFields is how many option inputs the create form shows.
 const pollFormOptionFields = 10
 
+// pollFormSlotFields is how many slot rows the date poll form shows.
+const pollFormSlotFields = 10
+
 // PollFormView is the create poll form state.
 type PollFormView struct {
 	Action     string
@@ -23,6 +26,23 @@ type PollFormView struct {
 	// Version and BackURL are set on the settings form.
 	Version string
 	BackURL string
+
+	// Date poll form: Kind is "date" for it, and "choice" otherwise.
+	Kind       string
+	IsDate     bool
+	ChoiceURL  string
+	DateURL    string
+	TimeZone   string
+	DetectZone bool
+	Slots      []PollFormSlot
+}
+
+// PollFormSlot is one slot row of the date poll form.
+type PollFormSlot struct {
+	Number int
+	Date   string
+	Start  string
+	End    string
 }
 
 // PollFormOption is one option input.
@@ -142,6 +162,7 @@ func (h *pollHandler) create(writer http.ResponseWriter, request *http.Request) 
 	_ = request.ParseForm()
 	options := request.PostForm["option"]
 	multiple := request.PostFormValue("mode") == "multiple"
+	slots := slotInputs(request)
 	maxText := strings.TrimSpace(request.PostFormValue("max_choices"))
 	settings, settingValues, deadlineOK := parsePollSettings(request)
 	input := service.PollInput{
@@ -150,6 +171,12 @@ func (h *pollHandler) create(writer http.ResponseWriter, request *http.Request) 
 		Description: request.PostFormValue("description"),
 		Options:     options,
 		MultiSelect: multiple,
+	}
+	if request.PostFormValue("kind") == service.PollKindDate {
+		input.Kind = service.PollKindDate
+		input.TimeZone = request.PostFormValue("time_zone")
+		input.Slots = slots
+		input.Options, input.MultiSelect = nil, false
 	}
 	form := FormData{Submitted: true, Values: map[string]string{
 		"title":       input.Title,
@@ -181,6 +208,10 @@ func (h *pollHandler) create(writer http.ResponseWriter, request *http.Request) 
 			message, field = "polls.error.description", "poll-description"
 		case errors.Is(err, service.ErrInvalidPollOptions):
 			message, field = "polls.error.options", "poll-option-1"
+		case errors.Is(err, service.ErrInvalidPollSlots):
+			message, field = "polls.error.slots", "poll-slot-date-1"
+		case errors.Is(err, service.ErrInvalidPollTimeZone):
+			message, field = "polls.error.time_zone", "poll-time-zone"
 		case errors.Is(err, service.ErrInvalidPollMaxChoices):
 			message, field = "polls.error.max_choices", "poll-max-choices"
 		case errors.Is(err, service.ErrInvalidPollSettings):
@@ -213,6 +244,24 @@ func (h *pollHandler) renderForm(writer http.ResponseWriter, request *http.Reque
 		}
 		view.Options = append(view.Options, option)
 	}
+	if request.FormValue("kind") == service.PollKindDate {
+		view.Kind, view.IsDate = service.PollKindDate, true
+		view.TimeZone = strings.TrimSpace(request.PostFormValue("time_zone"))
+		view.DetectZone = !form.Submitted
+		if view.DetectZone {
+			view.TimeZone = "UTC"
+		}
+		rows := slotInputs(request)
+		for i := range min(max(pollFormSlotFields, len(rows)), service.MaxPollSlots) {
+			slot := PollFormSlot{Number: i + 1}
+			if i < len(rows) {
+				slot.Date, slot.Start, slot.End = rows[i].Date, rows[i].Start, rows[i].End
+			}
+			view.Slots = append(view.Slots, slot)
+		}
+	}
+	view.ChoiceURL = mustLocalePath(language, "/polls/new")
+	view.DateURL = mustLocalePath(language, "/polls/new") + "?kind=date"
 	page.PollForm = view
 	h.render(writer, request, page, status)
 }
@@ -254,4 +303,22 @@ func (h *pollHandler) labels(language locale.Code) map[string]string {
 		}
 	}
 	return labels
+}
+
+// slotInputs reads the date poll form's slot rows; each row submits a date,
+// a start, and an end input, so the three lists line up.
+func slotInputs(request *http.Request) []service.SlotInput {
+	dates, starts, ends := request.PostForm["slot_date"], request.PostForm["slot_start"], request.PostForm["slot_end"]
+	slots := make([]service.SlotInput, 0, len(dates))
+	for i, date := range dates {
+		slot := service.SlotInput{Date: date}
+		if i < len(starts) {
+			slot.Start = starts[i]
+		}
+		if i < len(ends) {
+			slot.End = ends[i]
+		}
+		slots = append(slots, slot)
+	}
+	return slots
 }

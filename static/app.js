@@ -40,6 +40,16 @@
       });
     }
 
+    // Date poll form: default the time zone to the browser's.
+    const zoneInput = document.querySelector("input[data-detect-zone]");
+    if (zoneInput) {
+      try {
+        zoneInput.value = Intl.DateTimeFormat().resolvedOptions().timeZone || zoneInput.value;
+      } catch (_) {
+        // Keep the server's default.
+      }
+    }
+
     const toggle = document.getElementById("theme-toggle");
     if (!toggle) return;
     const themeURL = root.dataset.themeUrl;
