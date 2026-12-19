@@ -175,14 +175,22 @@ func home(renderer *PageRenderer, auth *authHandler) http.HandlerFunc {
 			return
 		}
 
+		labels, err := homeLabels(renderer, language)
+		if err != nil {
+			http.Error(writer, "internal server error", http.StatusInternalServerError)
+			return
+		}
 		page := PageData{
 			Language:         string(language),
-			Title:            "Pollvotr",
-			Heading:          "Welcome to Pollvotr",
+			Title:            labels["home_title"],
+			Heading:          labels["home_heading"],
+			Description:      labels["home_description"],
 			Kind:             "home",
 			Template:         "home",
 			FragmentTemplate: "home-fragment",
 			SignInURL:        mustLocalePath(language, "/sign-in"),
+			FormAction:       mustLocalePath(language, "/guest/start"),
+			Labels:           labels,
 		}
 		page.CSRFToken, _ = middleware.CSRFTokenFromContext(request.Context())
 		applySessionState(renderer, auth, request, language, &page)
@@ -190,6 +198,26 @@ func home(renderer *PageRenderer, auth *authHandler) http.HandlerFunc {
 			http.Error(writer, "internal server error", http.StatusInternalServerError)
 		}
 	}
+}
+
+// homeLabels returns the translated home page messages keyed by message ID
+// with dots replaced by underscores.
+func homeLabels(renderer *PageRenderer, language locale.Code) (map[string]string, error) {
+	ids := []string{
+		"home.title", "home.heading", "home.description", "home.intro",
+		"home.choice_heading", "home.choice_text", "home.date_heading", "home.date_text",
+		"home.link_heading", "home.link_text", "home.guest_heading", "home.guest_text",
+		"home.create", "home.sign_in", "home.guest_banner", "home.account_heading", "home.error.rate_limited",
+	}
+	labels := make(map[string]string, len(ids))
+	for _, id := range ids {
+		text, err := renderer.Translate(language, id)
+		if err != nil {
+			return nil, err
+		}
+		labels[strings.ReplaceAll(id, ".", "_")] = text
+	}
+	return labels, nil
 }
 
 // applySessionState fills the shared header state so public pages reflect the

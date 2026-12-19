@@ -3,13 +3,10 @@
     "guest.upgrade.sso_help": {"text": "Jelentkezzen be vagy hozzon létre fiókot a szervezet bejelentkezési szolgáltatásával. Ez a vendégfiók azzá a fiókká válik, és minden mentett adata megmarad."},
     "guest.upgrade.sso_submit": {"text": "Bejelentkezés a fiók megtartásához"},
     "guest.error.sso_taken": {"text": "Ehhez a bejelentkezéshez már tartozik fiók itt, és a fiókok nem vonhatók össze. Használja tovább ezt a vendégfiókot, vagy jelentkezzen ki, és lépjen be a másik fiókba."},
-    "guest.write.title": {"text": "Vendég munkaterület | Pollvotr"},
-    "guest.write.heading": {"text": "Vendég munkaterület"},
     "guest.transfer.title": {"text": "Vendégfiók átvitele | Pollvotr"},
     "guest.transfer.heading": {"text": "Vendégfiók átvitele"},
     "guest.upgrade.title": {"text": "Vendégfiók megtartása | Pollvotr"},
     "guest.upgrade.heading": {"text": "Vendégfiók megtartása"},
-    "guest.error.create": {"text": "A vendég munkaterület nem hozható létre. Próbálja újra."},
     "guest.error.invalid": {"text": "A vendégművelet nem hajtható végre."},
     "guest.error.invalid_code": {"text": "A transzferkód érvénytelen vagy már nem érhető el."},
     "guest.error.duplicate_email": {"text": "Ezzel az e-mail-címmel már létezik fiók."}

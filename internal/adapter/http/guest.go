@@ -1,6 +1,7 @@
 package httpadapter
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -9,31 +10,22 @@ import (
 	"github.com/tewecske/pollvotr/internal/service"
 )
 
-// registerGuestRoutes registers the guest write and transfer pages. The guest
+// registerGuestRoutes registers guest start and the transfer pages. The guest
 // upgrade belongs to the sign-on flow (registerAuthRoutes).
 func registerGuestRoutes(mux *http.ServeMux, auth *authHandler) {
 	for _, prefix := range localizedPrefixes() {
-		mux.HandleFunc("GET "+prefix+"/guest/write", auth.guestWrite)
-		mux.HandleFunc("POST "+prefix+"/guest/write", auth.guestWrite)
+		mux.HandleFunc("POST "+prefix+"/guest/start", auth.guestStart)
 		mux.HandleFunc("GET "+prefix+"/guest/transfer", auth.guestTransfer)
 		mux.HandleFunc("POST "+prefix+"/guest/transfer", auth.guestTransfer)
 	}
 }
 
-func (h *authHandler) guestWrite(writer http.ResponseWriter, request *http.Request) {
+// guestStart creates a guest account on an explicit POST and sends the visitor
+// home. A visitor who already has a session just goes home.
+func (h *authHandler) guestStart(writer http.ResponseWriter, request *http.Request) {
 	language := recoveryLanguage(request)
-	user, authenticated := h.currentUser(request)
-	if request.Method == http.MethodGet {
-		h.renderGuest(writer, request, "guest-write", user, authenticated && user.IsGuest, false, "", FormData{})
-		return
-	}
-	if request.Method != http.MethodPost {
-		writer.Header().Set("Allow", http.MethodGet+", "+http.MethodPost)
-		writer.WriteHeader(http.StatusMethodNotAllowed)
-		return
-	}
-	if authenticated {
-		h.renderGuest(writer, request, "guest-write", user, user.IsGuest, true, "", FormData{})
+	if _, authenticated := h.currentUser(request); authenticated {
+		h.redirectLocalized(writer, request, language, "/home")
 		return
 	}
 	if h.dependencies.GuestCreator == nil || h.dependencies.SessionCookie == nil {
@@ -46,15 +38,19 @@ func (h *authHandler) guestWrite(writer http.ResponseWriter, request *http.Reque
 		theme = "light"
 	}
 	result, err := h.dependencies.GuestCreator.Create(request.Context(), requestOrigin(request), theme)
+	if errors.Is(err, service.ErrRateLimited) {
+		h.renderGuestRateLimited(writer, request, language)
+		return
+	}
 	if err != nil {
-		h.renderGuestAlert(writer, request, "guest-write", language, http.StatusUnprocessableEntity, FormData{}, "guest.error.create")
+		h.renderError(writer, request, http.StatusInternalServerError)
 		return
 	}
 	if err := replaceSession(writer, request, h.dependencies, result.Session.ID); err != nil {
 		h.renderError(writer, request, http.StatusInternalServerError)
 		return
 	}
-	h.renderGuest(writer, request, "guest-write", result.User, true, true, "", FormData{})
+	h.redirectLocalized(writer, request, language, "/home")
 }
 
 func (h *authHandler) guestTransfer(writer http.ResponseWriter, request *http.Request) {
@@ -159,4 +155,28 @@ func (h *authHandler) renderGuestWithStatus(writer http.ResponseWriter, request 
 
 func (h *authHandler) renderGuestAlert(writer http.ResponseWriter, request *http.Request, kind string, language locale.Code, status int, form FormData, messageID string) {
 	h.renderGuestWithStatus(writer, request, kind, service.User{}, false, false, "", form, status, Alert{Level: "error", Message: h.translate(language, messageID)})
+}
+
+// renderGuestRateLimited shows the landing page with a 429 alert.
+func (h *authHandler) renderGuestRateLimited(writer http.ResponseWriter, request *http.Request, language locale.Code) {
+	labels, err := homeLabels(h.renderer, language)
+	if err != nil {
+		h.renderError(writer, request, http.StatusInternalServerError)
+		return
+	}
+	page := PageData{
+		Language:         string(language),
+		Title:            labels["home_title"],
+		Heading:          labels["home_heading"],
+		Description:      labels["home_description"],
+		Kind:             "home",
+		Template:         "home",
+		FragmentTemplate: "home-fragment",
+		CSRFToken:        csrfToken(request),
+		SignInURL:        mustLocalePath(language, "/sign-in"),
+		FormAction:       mustLocalePath(language, "/guest/start"),
+		Labels:           labels,
+		Alerts:           []Alert{{Level: "error", Message: labels["home_error_rate_limited"]}},
+	}
+	h.renderPageWithStatus(writer, request, page, http.StatusTooManyRequests)
 }
