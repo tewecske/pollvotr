@@ -1,0 +1,167 @@
+{{define "poll"}}
+  {{template "layout" .}}
+{{end}}
+
+{{define "poll-fragment"}}
+  {{template "alerts-oob" .}}
+  <section id="page-content" aria-labelledby="page-heading">
+    <h1 id="page-heading" class="text-3xl font-semibold tracking-tight">{{.Heading}}</h1>
+    {{template "content" .}}
+  </section>
+{{end}}
+
+{{define "poll-new-content"}}
+  {{with .PollForm}}
+  <form class="mt-6 grid max-w-3xl gap-6" method="post" action="{{.Action}}" data-testid="poll-form">
+    <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+    <fieldset class="fieldset">
+      <label class="fieldset-legend" for="poll-title">{{$.Labels.polls_form_title}}</label>
+      <input id="poll-title" class="input w-full" name="title" required maxlength="200" value="{{$.Form.Value "title"}}">
+    </fieldset>
+    <fieldset class="fieldset">
+      <label class="fieldset-legend" for="poll-description">{{$.Labels.polls_form_description}}</label>
+      <textarea id="poll-description" class="textarea w-full" name="description" rows="3" maxlength="2000">{{$.Form.Value "description"}}</textarea>
+    </fieldset>
+    <fieldset class="fieldset" aria-describedby="poll-options-help">
+      <legend class="fieldset-legend">{{$.Labels.polls_form_options}}</legend>
+      <p id="poll-options-help" class="label">{{$.Labels.polls_form_options_help}}</p>
+      <div class="grid gap-2">
+        {{range .Options}}
+          <input id="poll-option-{{.Number}}" class="input w-full" name="option" maxlength="200" aria-label="{{$.Labels.polls_form_option}} {{.Number}}" placeholder="{{$.Labels.polls_form_option}} {{.Number}}" value="{{.Value}}">
+        {{end}}
+      </div>
+    </fieldset>
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend">{{$.Labels.polls_form_mode}}</legend>
+      <label class="label cursor-pointer justify-start gap-3">
+        <input type="radio" class="radio" name="mode" value="single"{{if not .Multiple}} checked{{end}}>
+        <span>{{$.Labels.polls_form_single}}</span>
+      </label>
+      <label class="label cursor-pointer justify-start gap-3">
+        <input type="radio" class="radio" name="mode" value="multiple"{{if .Multiple}} checked{{end}}>
+        <span>{{$.Labels.polls_form_multiple}}</span>
+      </label>
+    </fieldset>
+    <fieldset class="fieldset">
+      <label class="fieldset-legend" for="poll-max-choices">{{$.Labels.polls_form_max}}</label>
+      <input id="poll-max-choices" class="input w-40" type="number" name="max_choices" min="2" max="30" value="{{.MaxChoices}}" aria-describedby="poll-max-help">
+      <p id="poll-max-help" class="label">{{$.Labels.polls_form_max_help}}</p>
+    </fieldset>
+    <p class="text-sm text-base-content/70">{{$.Labels.polls_form_names_note}}</p>
+    <div><button class="btn btn-primary" type="submit" data-testid="poll-submit">{{$.Labels.polls_form_submit}}</button></div>
+  </form>
+  {{end}}
+{{end}}
+
+{{define "poll-list-content"}}
+  {{with .MyPolls}}
+  <div class="mt-4"><a class="btn btn-primary" href="{{.NewURL}}">{{$.Labels.polls_create}}</a></div>
+  <div class="mt-6 grid max-w-4xl gap-6">
+    <section class="card card-border bg-base-100 shadow-sm" aria-labelledby="polls-created-heading">
+      <div class="card-body">
+        <h2 id="polls-created-heading" class="card-title">{{$.Labels.polls_list_created}}</h2>
+        {{if .Created.Rows}}{{template "poll-rows" .Created}}{{else}}<p>{{$.Labels.polls_list_empty_created}}</p>{{end}}
+      </div>
+    </section>
+    <section class="card card-border bg-base-100 shadow-sm" aria-labelledby="polls-voted-heading">
+      <div class="card-body">
+        <h2 id="polls-voted-heading" class="card-title">{{$.Labels.polls_list_voted}}</h2>
+        {{if .Voted.Rows}}{{template "poll-rows" .Voted}}{{else}}<p>{{$.Labels.polls_list_empty_voted}}</p>{{end}}
+      </div>
+    </section>
+  </div>
+  {{end}}
+{{end}}
+
+{{define "poll-rows"}}
+  <div class="overflow-x-auto">
+    <table class="table">
+      <thead><tr><th scope="col">{{.Labels.polls_list_col_title}}</th><th scope="col">{{.Labels.polls_list_col_votes}}</th><th scope="col">{{.Labels.polls_list_col_status}}</th></tr></thead>
+      <tbody>
+        {{range .Rows}}
+        <tr>
+          <td><a class="link" href="{{.URL}}">{{.Title}}</a></td>
+          <td>{{.Votes}}</td>
+          <td>{{if .Closed}}{{$.Labels.polls_status_closed}}{{else}}{{$.Labels.polls_status_open}}{{end}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+{{end}}
+
+{{define "poll-content"}}
+  {{with .Poll}}
+  {{with .View.Poll.Description}}<p class="mt-4 max-w-2xl whitespace-pre-line text-base-content/70">{{.}}</p>{{end}}
+  <section class="card card-border bg-base-100 shadow-sm mt-6 max-w-3xl" aria-labelledby="poll-share-heading">
+    <div class="card-body">
+      <h2 id="poll-share-heading" class="card-title">{{$.Labels.polls_poll_share}}</h2>
+      <div class="join w-full">
+        <input id="poll-share-link" class="input join-item w-full" type="text" readonly value="{{.ShareURL}}" aria-label="{{$.Labels.polls_poll_link}}" data-testid="poll-share-link">
+        <button id="poll-copy-link" class="btn join-item" type="button" data-copy-target="poll-share-link" data-copied="{{$.Labels.polls_poll_copied}}" data-testid="poll-copy-link">{{$.Labels.polls_poll_copy}}</button>
+      </div>
+      <p id="poll-copy-status" class="text-sm text-success" role="status" aria-live="polite"></p>
+    </div>
+  </section>
+  {{if .View.IsCreator}}<p class="mt-4 text-sm text-base-content/70">{{$.Labels.polls_poll_creator_note}}</p>{{end}}
+  {{if .View.Closed}}<div class="alert alert-info mt-6 max-w-3xl" role="status">{{$.Labels.polls_poll_closed}}</div>{{end}}
+
+  {{if .View.CanVote}}
+  <section class="card card-border bg-base-100 shadow-sm mt-6 max-w-3xl" aria-labelledby="vote-heading">
+    <div class="card-body">
+      <h2 id="vote-heading" class="card-title">{{$.Labels.votes_form_heading}}</h2>
+      {{if .View.HasVoted}}<p>{{$.Labels.votes_form_voted}}</p>{{end}}
+      <form class="grid gap-4" method="post" action="{{.VoteURL}}" data-testid="vote-form">
+        <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">{{.Hint}}</legend>
+          {{range .View.Options}}
+          <label class="label cursor-pointer justify-start gap-3 text-base-content">
+            <input type="{{if $.Poll.Multiple}}checkbox{{else}}radio{{end}}" class="{{if $.Poll.Multiple}}checkbox{{else}}radio{{end}}" name="option" value="{{.ID}}"{{if index $.Poll.Chosen .ID}} checked{{end}}>
+            <span>{{.Label}}</span>
+          </label>
+          {{end}}
+        </fieldset>
+        {{if .View.NeedsName}}
+        <fieldset class="fieldset">
+          <label class="fieldset-legend" for="vote-name">{{$.Labels.votes_form_name}}</label>
+          <input id="vote-name" class="input w-full" name="display_name" maxlength="255" value="{{.DisplayName}}" aria-describedby="vote-name-help" autocomplete="name">
+          <p id="vote-name-help" class="label">{{$.Labels.votes_form_name_help}}</p>
+        </fieldset>
+        {{end}}
+        <div><button class="btn btn-primary" type="submit" data-testid="vote-submit">{{if .View.HasVoted}}{{$.Labels.votes_form_change}}{{else}}{{$.Labels.votes_form_submit}}{{end}}</button></div>
+      </form>
+    </div>
+  </section>
+  {{else if .View.HasVoted}}
+  <p class="mt-6 max-w-3xl">{{$.Labels.votes_form_voted_final}}</p>
+  {{end}}
+
+  <section class="card card-border bg-base-100 shadow-sm mt-6 max-w-3xl" aria-labelledby="results-heading" data-testid="poll-results">
+    <div class="card-body">
+      <h2 id="results-heading" class="card-title">{{$.Labels.votes_results_heading}}</h2>
+      {{if .View.ShowResults}}
+        <p data-testid="poll-total">{{.Total}}</p>
+        <ul class="grid gap-4">
+          {{range .Results}}
+          <li data-testid="poll-result">
+            <div class="flex justify-between gap-4">
+              <span>{{.Label}}{{if .Chosen}} <span class="badge badge-primary badge-sm">{{$.Labels.votes_results_yours}}</span>{{end}}</span>
+              <span data-testid="poll-result-count">{{.Count}}</span>
+            </div>
+            <progress class="progress progress-primary w-full" value="{{.Percent}}" max="100" aria-label="{{.Label}}"></progress>
+            {{if $.Poll.View.ShowNames}}{{if .Voters}}
+            <ul class="mt-1 flex flex-wrap gap-2" aria-label="{{$.Labels.votes_results_heading}}">
+              {{range .Voters}}<li class="badge badge-outline">{{if .}}{{.}}{{else}}{{$.Labels.votes_results_no_name}}{{end}}</li>{{end}}
+            </ul>
+            {{end}}{{end}}
+          </li>
+          {{end}}
+        </ul>
+      {{else}}
+        <p>{{.HiddenMessage}}</p>
+      {{end}}
+    </div>
+  </section>
+  {{end}}
+{{end}}

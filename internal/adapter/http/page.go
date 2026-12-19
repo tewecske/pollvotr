@@ -65,6 +65,9 @@ type PageData struct {
 	Groups            *GroupsView
 	Group             *GroupDetailView
 	Admin             *AdminView
+	Poll              *PollPageView
+	PollForm          *PollFormView
+	MyPolls           *MyPollsView
 }
 
 // AdminView contains administrator page data. URLs are empty when a section is

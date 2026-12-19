@@ -23,6 +23,23 @@
       event.detail.headers["X-CSRF-Token"] = csrfToken();
     });
 
+    // Poll share link: show the absolute address and copy it on request.
+    const shareInput = document.getElementById("poll-share-link");
+    if (shareInput) {
+      shareInput.value = new URL(shareInput.value, window.location.origin).href;
+      const copyButton = document.getElementById("poll-copy-link");
+      const status = document.getElementById("poll-copy-status");
+      copyButton?.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(shareInput.value);
+        } catch (_) {
+          shareInput.select();
+          document.execCommand("copy");
+        }
+        if (status) status.textContent = copyButton.dataset.copied || "";
+      });
+    }
+
     const toggle = document.getElementById("theme-toggle");
     if (!toggle) return;
     const themeURL = root.dataset.themeUrl;

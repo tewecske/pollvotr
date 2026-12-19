@@ -78,6 +78,8 @@ func main() {
 		GuestRedeemer:       applicationGraph.GuestRateLimited,
 		LocaleSettings:      applicationGraph.LocaleSettings,
 		ThemeUpdater:        applicationGraph.Theme,
+		Polls:               applicationGraph.Polls,
+		Votes:               applicationGraph.Votes,
 		Groups:              applicationGraph.Group,
 		GroupInvites:        applicationGraph.Group,
 		JoinGroup:           applicationGraph.GroupJoin,

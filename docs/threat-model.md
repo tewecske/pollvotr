@@ -50,6 +50,7 @@ Assets to protect:
 | Sign-in flow state | 32-byte random state stored as its SHA-256 digest in `oauth_states`, mirrored in the `pollvotr_oauth_state` browser cookie | Single use, ten minutes | Action allowlist (`sign-in`, guest upgrade `link`), atomic consumption with a single winner; the callback must present the matching `HttpOnly` cookie; a guest upgrade completes only for the guest that started it; a per-state PKCE S256 verifier is required to redeem the code |
 | Guest transfer code | Single active code per guest, partial unique index | Until revoked or used | One active code per guest; revocable; redeemed atomically; rate limited; never logged |
 | Group invite code | 12-character code, unique per group | Until rotated | Group administrators can rotate; unique constraint; join is rate limited and idempotent |
+| Poll link slug | 16 Crockford base32 characters (80 bits) from `crypto/rand`, unique per poll | Until the poll is deleted | Polls are never listed publicly; unknown or malformed slugs answer 404; the usage route name collapses the slug to `{slug}`; it is not a credential for management, which needs the creator's account |
 | Issuer subject | `oauth_identities` unique `(provider, subject)`, provider `sso` | Stored with the account | Never rendered or logged; removed with the account |
 | ID token hint | ID token in `sessions.sso_id_token` | Until the session row is removed | Never accepted as authentication; read only to build the issuer logout URL; never rendered or logged |
 | SSO binding (`sso_sid`) | Hydra session ID on the session row | Session lifetime | Identifier only; lets a verified logout token revoke exactly those sessions |
@@ -92,7 +93,7 @@ state, and revision-checked writes. None are trusted from the client.
 - The administrator audit log is preserved deliberately; retention cleanup does
   not remove it.
 - Old, empty abandoned guests are deleted only when they own no group
-  membership.
+  membership, poll, or vote.
 - See [backup and retention](backup-retention.md) for periods and schedules.
 
 ## Operational assumptions

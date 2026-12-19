@@ -1,0 +1,79 @@
+{
+  "messages": {
+    "votes.form.heading": {
+      "text": "Szavazatod"
+    },
+    "votes.form.single_hint": {
+      "text": "Válassz egy lehetőséget."
+    },
+    "votes.form.multi_hint": {
+      "text": "Válassz egy vagy több lehetőséget."
+    },
+    "votes.form.max_hint": {
+      "text": "Válassz egy vagy több lehetőséget, legfeljebb {max}-t."
+    },
+    "votes.form.name": {
+      "text": "A neved"
+    },
+    "votes.form.name_help": {
+      "text": "Megjelenik a választásaid mellett."
+    },
+    "votes.form.submit": {
+      "text": "Szavazok"
+    },
+    "votes.form.change": {
+      "text": "Szavazat módosítása"
+    },
+    "votes.form.voted": {
+      "text": "Szavaztál. A szavazatodat a szavazás lezárásáig módosíthatod."
+    },
+    "votes.form.voted_final": {
+      "text": "Szavaztál. Ez a szavazás nem engedi a szavazat módosítását."
+    },
+    "votes.results.heading": {
+      "text": "Eredmény"
+    },
+    "votes.results.total": {
+      "text": "Szavazók száma: {count}"
+    },
+    "votes.results.votes": {
+      "text": "{count} ({percent}%)"
+    },
+    "votes.results.yours": {
+      "text": "a te választásod"
+    },
+    "votes.results.no_name": {
+      "text": "Név nélkül"
+    },
+    "votes.results.hidden_after_vote": {
+      "text": "Az eredmény a szavazásod után látható."
+    },
+    "votes.results.hidden_after_close": {
+      "text": "Az eredmény a szavazás lezárása után látható."
+    },
+    "votes.error.none": {
+      "text": "Válassz legalább egy lehetőséget."
+    },
+    "votes.error.single": {
+      "text": "Pontosan egy lehetőséget válassz."
+    },
+    "votes.error.too_many": {
+      "text": "Legfeljebb {max} lehetőséget választhatsz."
+    },
+    "votes.error.name": {
+      "text": "Add meg a neved."
+    },
+    "votes.error.closed": {
+      "text": "Ez a szavazás lezárult."
+    },
+    "votes.error.changes": {
+      "text": "Ez a szavazás nem engedi a szavazat módosítását."
+    },
+    "votes.error.rate_limited": {
+      "text": "Túl sok új vendégfiók készült a hálózatodról. Próbáld újra néhány perc múlva."
+    },
+    "votes.error.generic": {
+      "text": "A szavazatot nem sikerült elmenteni. Próbáld újra."
+    }
+  }
+}

@@ -139,7 +139,8 @@ func (r *GuestClaimCodeRepository) RevokeGuestClaimCode(ctx context.Context, use
 	return mapGuestClaimError(err)
 }
 
-// DeleteEmptyAbandonedGuests deletes old guests that own no group membership.
+// DeleteEmptyAbandonedGuests deletes old guests that own no group membership,
+// poll, or vote.
 // Candidate users are locked before membership checks so a concurrent
 // membership insert cannot be cascaded away by cleanup. Credentials and
 // sessions are dependent rows and are intentionally removed by the users
@@ -185,6 +186,8 @@ func (r *GuestClaimCodeRepository) DeleteEmptyAbandonedGuests(ctx context.Contex
 		var hasMembership bool
 		if err := tx.QueryRowContext(ctx, `
 			SELECT EXISTS (SELECT 1 FROM group_members WHERE user_id = $1)
+				OR EXISTS (SELECT 1 FROM polls WHERE creator_id = $1)
+				OR EXISTS (SELECT 1 FROM votes WHERE user_id = $1)
 		`, userID).Scan(&hasMembership); err != nil {
 			return 0, mapGuestClaimError(err)
 		}

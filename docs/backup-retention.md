@@ -9,7 +9,8 @@ the expectations for datastore backups. See the
 
 | Data | Table | Retention setting | Cleanup behavior |
 | --- | --- | --- | --- |
-| Empty abandoned guests | `users` (`is_guest`) | `POLLVOTR_GUEST_RETENTION` (`720h`) | `guest_cleanup` removes guests older than the cutoff that own no group membership. |
+| Empty abandoned guests | `users` (`is_guest`) | `POLLVOTR_GUEST_RETENTION` (`720h`) | `guest_cleanup` removes guests older than the cutoff that own no group membership, poll, or vote. |
+| Polls, options, votes | `polls`, `poll_options`, `votes`, `vote_answers` | not yet age-based (poll retention is planned) | Removed with the creator's or voter's account (cascade). Votes record the account even on anonymous polls. |
 | Sign-in flow states | `oauth_states` | not age-based | `token_retention` removes consumed or expired states. |
 | Usage events | `usage_events` | `POLLVOTR_USAGE_RETENTION` (`2160h`) | `usage_retention` removes events older than the cutoff. |
 | Rate-limit windows | `rate_limit_buckets` | live for one window | `rate_limit_retention` removes expired windows. Keys are stored only as hashes. Not worth backing up. |

@@ -1,0 +1,79 @@
+{
+  "messages": {
+    "votes.form.heading": {
+      "text": "Your vote"
+    },
+    "votes.form.single_hint": {
+      "text": "Choose one option."
+    },
+    "votes.form.multi_hint": {
+      "text": "Choose one or more options."
+    },
+    "votes.form.max_hint": {
+      "text": "Choose one or more options, at most {max}."
+    },
+    "votes.form.name": {
+      "text": "Your name"
+    },
+    "votes.form.name_help": {
+      "text": "Shown next to your choices."
+    },
+    "votes.form.submit": {
+      "text": "Vote"
+    },
+    "votes.form.change": {
+      "text": "Change my vote"
+    },
+    "votes.form.voted": {
+      "text": "You have voted. You can change your vote until the poll closes."
+    },
+    "votes.form.voted_final": {
+      "text": "You have voted. This poll does not allow changing votes."
+    },
+    "votes.results.heading": {
+      "text": "Results"
+    },
+    "votes.results.total": {
+      "text": "Voters: {count}"
+    },
+    "votes.results.votes": {
+      "text": "{count} ({percent}%)"
+    },
+    "votes.results.yours": {
+      "text": "your choice"
+    },
+    "votes.results.no_name": {
+      "text": "Unnamed"
+    },
+    "votes.results.hidden_after_vote": {
+      "text": "The results are shown after you vote."
+    },
+    "votes.results.hidden_after_close": {
+      "text": "The results are shown when the poll closes."
+    },
+    "votes.error.none": {
+      "text": "Choose at least one option."
+    },
+    "votes.error.single": {
+      "text": "Choose exactly one option."
+    },
+    "votes.error.too_many": {
+      "text": "You can choose at most {max} options."
+    },
+    "votes.error.name": {
+      "text": "Enter your name."
+    },
+    "votes.error.closed": {
+      "text": "This poll is closed."
+    },
+    "votes.error.changes": {
+      "text": "This poll does not allow changing a vote."
+    },
+    "votes.error.rate_limited": {
+      "text": "Too many new guest accounts from your network. Try again in a few minutes."
+    },
+    "votes.error.generic": {
+      "text": "Your vote could not be saved. Try again."
+    }
+  }
+}
