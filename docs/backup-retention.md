@@ -10,7 +10,7 @@ the expectations for datastore backups. See the
 | Data | Table | Retention setting | Cleanup behavior |
 | --- | --- | --- | --- |
 | Empty abandoned guests | `users` (`is_guest`) | `POLLVOTR_GUEST_RETENTION` (`720h`) | `guest_cleanup` removes guests older than the cutoff that own no group membership, poll, or vote (a guest who created a poll or cast a vote is kept, because deleting it would delete the poll or change results). |
-| Polls, options, votes | `polls`, `poll_options`, `votes`, `vote_answers` | not yet age-based (poll retention is planned) | Removed with the creator's or voter's account (cascade), by the creator deleting the poll, or by an administrator (audited); removing an option deletes its answers, and a vote left without answers is deleted. Votes record the account even on anonymous polls. |
+| Polls, options, votes | `polls`, `poll_options`, `votes`, `vote_answers` | closing and deletion are age-based (see below) | `poll_retention` closes, warns, and deletes (see below). Also removed with the creator's or voter's account (cascade), by the creator deleting the poll, or by an administrator (audited); removing an option deletes its answers, and a vote left without answers is deleted. Votes record the account even on anonymous polls. |
 | Sign-in flow states | `oauth_states` | not age-based | `token_retention` removes consumed or expired states. |
 | Usage events | `usage_events` | `POLLVOTR_USAGE_RETENTION` (`2160h`) | `usage_retention` removes events older than the cutoff. |
 | Rate-limit windows | `rate_limit_buckets` | live for one window | `rate_limit_retention` removes expired windows. Keys are stored only as hashes. Not worth backing up. |
@@ -35,15 +35,36 @@ Notes:
 - Hydra's and the provider's data live in the goweb deployment's databases and
   are backed up there.
 
+## Poll retention
+
+`poll_retention` runs with every maintenance run (each step is idempotent):
+
+1. Open polls without a deadline whose last vote or edit is over a year old are
+   closed.
+2. Creators with an email address get one warning mail 11 months after their
+   poll closed (a deadline counts as closing): title, link
+   (`POLLVOTR_PUBLIC_URL` plus the creator's language), the deletion date, and
+   how to keep it. `retention_warned_at` records it; a failed mail is retried
+   on the next run and shows as the job's last error.
+3. Polls are deleted a year after closing, but only when the warning went out
+   at least 25 days earlier or the creator has no email address (guests).
+   A poll closed long ago and never warned is warned first and deleted 25 days
+   later.
+
+Reopening a poll, or extending an expired deadline, clears the warning. The
+mail goes through the configured mail adapter (Resend in production, the SMTP
+relay locally); its text is in the `mail.json` catalogs.
+
 ## Cleanup schedule
 
 The maintenance worker runs every `service.DefaultMaintenanceInterval` (six
-hours) and registers four jobs:
+hours) and registers five jobs:
 
 - `guest_cleanup`
 - `token_retention`
 - `usage_retention`
 - `rate_limit_retention`
+- `poll_retention`
 
 Each run is independent: one job failing does not cancel the others, and the
 worker keeps its last-run state in process memory. Current status and a manual

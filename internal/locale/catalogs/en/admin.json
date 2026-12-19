@@ -102,6 +102,8 @@
     "admin.system.job.guest_cleanup": {"text": "Guest cleanup"},
     "admin.system.job.token_retention": {"text": "Token retention"},
     "admin.system.job.usage_retention": {"text": "Usage-event retention"},
+    "admin.system.job.rate_limit_retention": {"text": "Rate-limit retention"},
+    "admin.system.job.poll_retention": {"text": "Poll retention"},
     "admin.system.config.heading": {"text": "Configuration"},
     "admin.system.config.environment": {"text": "Environment"},
     "admin.system.config.public_address": {"text": "Listen address"},

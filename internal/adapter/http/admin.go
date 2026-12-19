@@ -1436,6 +1436,10 @@ func (h *adminHandler) jobLabel(language locale.Code, job string) string {
 		return h.t(language, "admin.system.job.token_retention")
 	case service.MaintenanceJobUsageRetention:
 		return h.t(language, "admin.system.job.usage_retention")
+	case service.MaintenanceJobRateLimitRetention:
+		return h.t(language, "admin.system.job.rate_limit_retention")
+	case service.MaintenanceJobPollRetention:
+		return h.t(language, "admin.system.job.poll_retention")
 	default:
 		return job
 	}

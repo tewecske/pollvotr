@@ -380,6 +380,10 @@ func (s *PollService) UpdateSettings(ctx context.Context, userID int64, slug str
 	poll.Results, poll.Anonymous, poll.VoteChange = settings.Results, settings.Anonymous, settings.VoteChange
 	poll.SignedInOnly, poll.Deadline = settings.SignedInOnly, settings.Deadline
 	poll.LastActivityAt, poll.UpdatedAt = now, now
+	if !poll.Closed(s.now()) {
+		// Extending an expired deadline reopens the poll: cancel the warning.
+		poll.RetentionWarned = nil
+	}
 	updated, err := s.polls.UpdatePollSettings(ctx, poll, expectedVersion)
 	if err != nil {
 		return Poll{}, fmt.Errorf("update poll settings: %w", err)
