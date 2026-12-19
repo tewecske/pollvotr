@@ -51,6 +51,7 @@ type Graph struct {
 	LocaleSettings        *service.LocaleSettingsService
 	Group                 *service.GroupService
 	Polls                 *service.PollService
+	AdminPolls            *service.AdminPollService
 	Votes                 *service.VoteService
 	GroupJoin             *service.RateLimitedGroupJoiner
 	AdminAccounts         *service.AdminAccountService
@@ -241,6 +242,11 @@ func New(database *sql.DB, appConfig config.Config) (*Graph, error) {
 	if err != nil {
 		return nil, fmt.Errorf("construct poll service: %w", err)
 	}
+	pollCreateLimiter, _, err := newSharedRateLimiter(database, "poll-create", service.RateLimitConfig{Limit: 30, Window: time.Hour})
+	if err != nil {
+		return nil, fmt.Errorf("construct poll creation rate limiter: %w", err)
+	}
+	pollService.SetCreationLimiter(pollCreateLimiter)
 	voteService, err := service.NewVoteService(pollRepository, users)
 	if err != nil {
 		return nil, fmt.Errorf("construct vote service: %w", err)
@@ -258,6 +264,10 @@ func New(database *sql.DB, appConfig config.Config) (*Graph, error) {
 		return nil, fmt.Errorf("construct audit service: %w", err)
 	}
 	groupService.SetAuditor(auditService)
+	adminPolls, err := service.NewAdminPollService(pollRepository, users, auditService)
+	if err != nil {
+		return nil, fmt.Errorf("construct admin poll service: %w", err)
+	}
 	adminAccounts, err := service.NewAdminAccountService(users, adminUsersRepository, auditService, sessionService)
 	if err != nil {
 		return nil, fmt.Errorf("construct admin account service: %w", err)
@@ -274,7 +284,7 @@ func New(database *sql.DB, appConfig config.Config) (*Graph, error) {
 	if err != nil {
 		return nil, fmt.Errorf("construct datastore stats service: %w", err)
 	}
-	rateLimits, err := service.NewRateLimitAdminService(auditService, guestLimiter, groupJoinLimiter)
+	rateLimits, err := service.NewRateLimitAdminService(auditService, guestLimiter, groupJoinLimiter, pollCreateLimiter)
 	if err != nil {
 		return nil, fmt.Errorf("construct rate limit admin service: %w", err)
 	}
@@ -344,6 +354,7 @@ func New(database *sql.DB, appConfig config.Config) (*Graph, error) {
 		LocaleSettings:        localeSettings,
 		Group:                 groupService,
 		Polls:                 pollService,
+		AdminPolls:            adminPolls,
 		Votes:                 voteService,
 		GroupJoin:             groupJoinService,
 		AdminAccounts:         adminAccounts,

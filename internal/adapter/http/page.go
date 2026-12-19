@@ -83,6 +83,7 @@ type AdminView struct {
 	Limits     *AdminRateLimitView
 	Usage      *AdminUsageView
 	Suspicious *AdminSuspiciousView
+	Polls      *AdminPollsView
 }
 
 // AdminSuspiciousView is the investigation-signal report page state.

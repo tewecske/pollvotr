@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -28,6 +29,9 @@ const (
 	// MinPollOptions and MaxPollOptions bound a choice poll's options.
 	MinPollOptions = 2
 	MaxPollOptions = 30
+
+	// PollCreationAction is the rate limit action of poll creation.
+	PollCreationAction = "poll.create"
 
 	maxPollTitleLength       = 200
 	maxPollDescriptionLength = 2000
@@ -204,6 +208,15 @@ type PollRepository interface {
 	// the stored poll. A stale revision or vanished poll reports the
 	// ClassifyStaleWrite outcome.
 	UpdatePollSettings(ctx context.Context, poll Poll, expectedVersion int64) (Poll, error)
+	// UpdatePollContent writes the title, description, selection mode, and
+	// last activity of poll and applies the option changes in one transaction
+	// when expectedVersion is current. A stale revision or vanished poll
+	// reports the ClassifyStaleWrite outcome; change.RequireSingle with a vote
+	// of several options left reports ErrMultiVoteExists.
+	UpdatePollContent(ctx context.Context, poll Poll, expectedVersion int64, change OptionChange) (Poll, error)
+	// DeletePoll removes a poll with its options and votes, or reports
+	// ErrPollNotFound.
+	DeletePoll(ctx context.Context, pollID int64) error
 }
 
 // PollTally is the raw count per option.
@@ -221,8 +234,9 @@ type OptionTally struct {
 
 // PollService creates polls and lists an account's polls.
 type PollService struct {
-	polls PollRepository
-	now   func() time.Time
+	polls   PollRepository
+	limiter *RateLimiter
+	now     func() time.Time
 }
 
 // NewPollService constructs the poll use cases.
@@ -238,13 +252,9 @@ func (s *PollService) Create(ctx context.Context, creatorID int64, input PollInp
 	if creatorID <= 0 {
 		return Poll{}, ErrInvalidUserID
 	}
-	title := strings.TrimSpace(input.Title)
-	if title == "" || utf8.RuneCountInString(title) > maxPollTitleLength {
-		return Poll{}, ErrInvalidPollTitle
-	}
-	description := strings.TrimSpace(input.Description)
-	if utf8.RuneCountInString(description) > maxPollDescriptionLength {
-		return Poll{}, ErrInvalidPollDescription
+	title, description, err := normalizePollText(input.Title, input.Description)
+	if err != nil {
+		return Poll{}, err
 	}
 	kind, multiSelect, maxChoices, timeZone := PollKindChoice, input.MultiSelect, 0, ""
 	var options []PollOption
@@ -276,6 +286,9 @@ func (s *PollService) Create(ctx context.Context, creatorID int64, input PollInp
 
 	now := s.now().Unix()
 	if err := validatePollSettings(input.Settings, nil, now); err != nil {
+		return Poll{}, err
+	}
+	if err := s.allowCreation(creatorID); err != nil {
 		return Poll{}, err
 	}
 	for range pollSlugAttempts {
@@ -311,6 +324,40 @@ func (s *PollService) Create(ctx context.Context, creatorID int64, input PollInp
 		return created, nil
 	}
 	return Poll{}, fmt.Errorf("create poll: %w", ErrPollSlugTaken)
+}
+
+// normalizePollText trims and checks a poll's title and description.
+func normalizePollText(rawTitle, rawDescription string) (string, string, error) {
+	title := strings.TrimSpace(rawTitle)
+	if title == "" || utf8.RuneCountInString(title) > maxPollTitleLength {
+		return "", "", ErrInvalidPollTitle
+	}
+	description := strings.TrimSpace(rawDescription)
+	if utf8.RuneCountInString(description) > maxPollDescriptionLength {
+		return "", "", ErrInvalidPollDescription
+	}
+	return title, description, nil
+}
+
+// SetCreationLimiter budgets poll creation per account. Without one, creation
+// is not limited.
+func (s *PollService) SetCreationLimiter(limiter *RateLimiter) {
+	s.limiter = limiter
+}
+
+// allowCreation spends one creation attempt of the account.
+func (s *PollService) allowCreation(creatorID int64) error {
+	if s.limiter == nil {
+		return nil
+	}
+	decision, err := s.limiter.Allow(PollCreationAction, strconv.FormatInt(creatorID, 10))
+	if err != nil {
+		return fmt.Errorf("allow poll creation: %w", err)
+	}
+	if !decision.Allowed {
+		return RateLimitError{RetryAfter: decision.RetryAfter}
+	}
+	return nil
 }
 
 // Settings returns a poll for its creator's settings page.
@@ -390,21 +437,26 @@ func (s *PollService) Reopen(ctx context.Context, userID int64, slug string, inp
 }
 
 func (s *PollService) creatorPoll(ctx context.Context, userID int64, slug string) (Poll, error) {
+	poll, _, err := s.creatorPollWithOptions(ctx, userID, slug)
+	return poll, err
+}
+
+func (s *PollService) creatorPollWithOptions(ctx context.Context, userID int64, slug string) (Poll, []PollOption, error) {
 	if userID <= 0 {
-		return Poll{}, ErrInvalidUserID
+		return Poll{}, nil, ErrInvalidUserID
 	}
 	normalized, ok := NormalizePollSlug(slug)
 	if !ok {
-		return Poll{}, ErrPollNotFound
+		return Poll{}, nil, ErrPollNotFound
 	}
-	poll, _, err := s.polls.FindPollBySlug(ctx, normalized)
+	poll, options, err := s.polls.FindPollBySlug(ctx, normalized)
 	if err != nil {
-		return Poll{}, err
+		return Poll{}, nil, err
 	}
 	if poll.CreatorID != userID {
-		return Poll{}, ErrNotPollCreator
+		return Poll{}, nil, ErrNotPollCreator
 	}
-	return poll, nil
+	return poll, options, nil
 }
 
 // validatePollSettings checks the results visibility and that a deadline is

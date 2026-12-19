@@ -25,6 +25,7 @@ const (
 	AuditActionSessionsRevoked  = "admin.sessions.revoked"
 	AuditActionMaintenanceRun   = "admin.maintenance.run"
 	AuditActionRateLimitCleared = "admin.ratelimit.cleared"
+	AuditActionPollDeleted      = "admin.poll.deleted"
 	// Privilege and credential changes get their own codes so they are not
 	// hidden among ordinary account edits.
 	AuditActionAdminGranted = "admin.account.admin_granted"

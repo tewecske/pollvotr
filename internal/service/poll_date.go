@@ -61,49 +61,36 @@ func ValidPollTimeZone(name string) bool {
 	return err == nil
 }
 
-// dateOptions validates the time zone and slots of a new date poll and returns
-// the slots as options ordered by date and time, so the earliest slot has the
-// lowest position.
-func dateOptions(timeZone string, slots []SlotInput) (string, []PollOption, error) {
-	timeZone = strings.TrimSpace(timeZone)
-	if !ValidPollTimeZone(timeZone) {
-		return "", nil, ErrInvalidPollTimeZone
+// parseSlot validates one slot row. skip is true for a row with every field
+// empty.
+func parseSlot(slot SlotInput) (option PollOption, skip bool, err error) {
+	date, start, end := strings.TrimSpace(slot.Date), strings.TrimSpace(slot.Start), strings.TrimSpace(slot.End)
+	if date == "" && start == "" && end == "" {
+		return PollOption{}, true, nil
 	}
-	options := make([]PollOption, 0, len(slots))
-	seen := make(map[PollOption]bool, len(slots))
-	for _, slot := range slots {
-		date, start, end := strings.TrimSpace(slot.Date), strings.TrimSpace(slot.Start), strings.TrimSpace(slot.End)
-		if date == "" && start == "" && end == "" {
-			continue
-		}
-		if _, err := time.Parse(slotDateLayout, date); err != nil {
-			return "", nil, ErrInvalidPollSlots
-		}
-		var startTime, endTime time.Time
-		var err error
-		if start != "" {
-			if startTime, err = time.Parse(slotTimeLayout, start); err != nil {
-				return "", nil, ErrInvalidPollSlots
-			}
-		}
-		if end != "" {
-			if start == "" {
-				return "", nil, ErrInvalidPollSlots
-			}
-			if endTime, err = time.Parse(slotTimeLayout, end); err != nil || !endTime.After(startTime) {
-				return "", nil, ErrInvalidPollSlots
-			}
-		}
-		option := PollOption{SlotDate: date, StartsAt: start, EndsAt: end}
-		if seen[option] {
-			return "", nil, ErrInvalidPollSlots
-		}
-		seen[option] = true
-		options = append(options, option)
+	if _, err := time.Parse(slotDateLayout, date); err != nil {
+		return PollOption{}, false, ErrInvalidPollSlots
 	}
-	if len(options) < MinPollSlots || len(options) > MaxPollSlots {
-		return "", nil, ErrInvalidPollSlots
+	var startTime, endTime time.Time
+	if start != "" {
+		if startTime, err = time.Parse(slotTimeLayout, start); err != nil {
+			return PollOption{}, false, ErrInvalidPollSlots
+		}
 	}
+	if end != "" {
+		if start == "" {
+			return PollOption{}, false, ErrInvalidPollSlots
+		}
+		if endTime, err = time.Parse(slotTimeLayout, end); err != nil || !endTime.After(startTime) {
+			return PollOption{}, false, ErrInvalidPollSlots
+		}
+	}
+	return PollOption{SlotDate: date, StartsAt: start, EndsAt: end}, false, nil
+}
+
+// sortSlots orders slots by date and time and numbers their positions, so the
+// earliest slot has the lowest position.
+func sortSlots(options []PollOption) {
 	sort.SliceStable(options, func(i, j int) bool {
 		a, b := options[i], options[j]
 		if a.SlotDate != b.SlotDate {
@@ -117,6 +104,48 @@ func dateOptions(timeZone string, slots []SlotInput) (string, []PollOption, erro
 	for i := range options {
 		options[i].Position = i
 	}
+}
+
+// slotLabel is a slot as text for messages: "2026-01-02 18:00-19:00".
+func slotLabel(option PollOption) string {
+	label := option.SlotDate
+	if option.StartsAt != "" {
+		label += " " + option.StartsAt
+	}
+	if option.EndsAt != "" {
+		label += "-" + option.EndsAt
+	}
+	return label
+}
+
+// dateOptions validates the time zone and slots of a new date poll and returns
+// the slots as options ordered by date and time, so the earliest slot has the
+// lowest position.
+func dateOptions(timeZone string, slots []SlotInput) (string, []PollOption, error) {
+	timeZone = strings.TrimSpace(timeZone)
+	if !ValidPollTimeZone(timeZone) {
+		return "", nil, ErrInvalidPollTimeZone
+	}
+	options := make([]PollOption, 0, len(slots))
+	seen := make(map[PollOption]bool, len(slots))
+	for _, slot := range slots {
+		option, skip, err := parseSlot(slot)
+		if err != nil {
+			return "", nil, err
+		}
+		if skip {
+			continue
+		}
+		if seen[option] {
+			return "", nil, ErrInvalidPollSlots
+		}
+		seen[option] = true
+		options = append(options, option)
+	}
+	if len(options) < MinPollSlots || len(options) > MaxPollSlots {
+		return "", nil, ErrInvalidPollSlots
+	}
+	sortSlots(options)
 	return timeZone, options, nil
 }
 

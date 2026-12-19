@@ -64,10 +64,20 @@ state, and revision-checked writes. None are trusted from the client.
 ## Abuse controls
 
 - **Rate limits**: fixed-window budgets for `guest.create`, `guest.redeem`,
-  and `group.invite.join`. Counters live in PostgreSQL (`rate_limit_buckets`),
+  `group.invite.join`, and `poll.create` (30 polls per hour per account, keyed
+  by user ID, so a guest and its later upgraded account share one budget; the
+  limit applies to valid submissions). Counters live in PostgreSQL (`rate_limit_buckets`),
   so every instance shares one budget and a restart does not reset it. Keys are
   stored only as SHA-256 hashes plus a redacted hint; origin budgets use the
   client IP without the port, and IPv6 clients share one budget per /64.
+- **Poll management**: only the creator edits, closes, reopens, or deletes a
+  poll (403 for another account, 404 for an unknown slug, checked in the
+  service on every request). Removing an option with votes needs the creator's
+  confirmation, which names the vote count; a vanished poll is not-found rather
+  than a conflict. Administrators list every poll (`/admin/polls`) and delete
+  any of them through the admin guard; each deletion is audited
+  (`admin.poll.deleted`, with the poll ID, title, creator account ID, and vote
+  count, never the link) and mirrored to the security log stream.
 - **Sign-in abuse** (credential stuffing, lockouts) is handled by the provider.
 - **Suspicious-account signals**: accounts exceeding action-count or
   distinct-origin thresholds are surfaced as investigation flags, not
@@ -125,6 +135,7 @@ state, and revision-checked writes. None are trusted from the client.
 | Guest upgrade hijack | Browser → guest upgrade | Starting is a CSRF-protected POST by a signed-in guest; the state is bound to that guest and completes only when the callback's browser is still signed in as it; an identity that already has an account, or an email another account holds, is refused and the guest is left untouched; conversion, identity link, and transfer-code revocation commit together; every other guest session is revoked | Accounts are never merged |
 | Account takeover through email collision | Issuer → account mapping | Accounts map by issuer subject; an existing account is linked by email only when both sides have a verified address; otherwise sign-in is refused | Linking trusts the provider's email verification |
 | Forced logout (logout CSRF) | Browser → Hydra | Logout is idempotent and only ends sessions | A third-party page can sign a visitor out; accepted as low impact |
+| Poll stuffing or flooding | Browser → poll creation and voting | Per-account creation budget; per-address guest creation budget; "signed-in accounts only" polls; administrators delete abusive polls with an audit record | Many guests from fresh browsers can still stuff a public poll |
 | Stale-write data loss | Adapter → database | Optimistic locking; conflicts distinguished from not-found | Concurrent editors must reload |
 | Data leakage via logs/traces | App → observability | Secret-free structured fields, query-string stripping, redaction tests | Misconfigured downstream pipeline |
 | Administrator action repudiation | Admin surface | Per-action audit records with actor, target, time, origin, mirrored to the security stream | Audit store compromise |

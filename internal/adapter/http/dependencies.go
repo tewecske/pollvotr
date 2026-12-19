@@ -49,6 +49,7 @@ type Dependencies struct {
 	AdminRuntime        AdminRuntimeProvider
 	AdminDatastoreStats AdminDatastoreStatsReader
 	AdminRateLimits     AdminRateLimitManager
+	AdminPolls          AdminPollManager
 
 	Usage middleware.UsageRecorder
 
@@ -77,6 +78,15 @@ type PollUseCases interface {
 	UpdateSettings(ctx context.Context, userID int64, slug string, settings service.PollSettings, expectedVersion int64) (service.Poll, error)
 	Close(ctx context.Context, userID int64, slug string) error
 	Reopen(ctx context.Context, userID int64, slug string, input service.ReopenInput) error
+	Options(ctx context.Context, userID int64, slug string) (service.Poll, []service.PollOption, error)
+	Edit(ctx context.Context, userID int64, slug string, input service.PollEdit, expectedVersion int64) (service.Poll, error)
+	Delete(ctx context.Context, userID int64, slug string) error
+}
+
+// AdminPollManager lists and deletes every poll for administrators.
+type AdminPollManager interface {
+	List(ctx context.Context, page, size int) (service.AdminPollPage, error)
+	Delete(ctx context.Context, actor service.AdminActionContext, slug string) error
 }
 
 // VoteUseCases builds poll pages and records votes.

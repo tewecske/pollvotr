@@ -13,6 +13,10 @@
     {{template "settings-content" .}}
   {{else if eq .Kind "poll-new"}}
     {{template "poll-new-content" .}}
+  {{else if eq .Kind "poll-edit"}}
+    {{template "poll-edit-content" .}}
+  {{else if eq .Kind "poll-delete"}}
+    {{template "poll-delete-content" .}}
   {{else if eq .Kind "poll-settings"}}
     {{template "poll-settings-content" .}}
   {{else if eq .Kind "poll-list"}}

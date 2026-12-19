@@ -260,6 +260,66 @@
     },
     "polls.error.time_zone": {
       "text": "Adj meg érvényes időzóna-nevet, például Europe/Budapest."
+    },
+    "polls.manage.edit": {
+      "text": "Lehetőségek szerkesztése"
+    },
+    "polls.manage.delete": {
+      "text": "Szavazás törlése"
+    },
+    "polls.edit.title": {
+      "text": "Szavazás szerkesztése | Pollvotr"
+    },
+    "polls.edit.heading": {
+      "text": "Szavazás szerkesztése"
+    },
+    "polls.edit.options_help": {
+      "text": "Módosíthatja a szövegeket, az üres mezőkben új lehetőségeket adhat hozzá, a szöveg törlésével pedig eltávolítja a lehetőséget. A lehetőség eltávolítása törli a szavazatait. Legyen 2 és 30 lehetőség."
+    },
+    "polls.edit.slots_help": {
+      "text": "Módosíthat, hozzáadhat vagy törölhet időpontokat (a törölt időpont a válaszaival együtt megszűnik). Legyen 1 és 30 időpont. Az időzóna nem változtatható."
+    },
+    "polls.edit.max_help": {
+      "text": "Az egyválasztósra váltás elutasított, amíg egy szavazat több lehetőséget tartalmaz. A maximum az új szavazatokra vonatkozik."
+    },
+    "polls.edit.confirm_heading": {
+      "text": "Eltávolítás megerősítése"
+    },
+    "polls.edit.confirm_removal": {
+      "text": "Ezek a lehetőségek szavazatokkal együtt törlődnek: {list}. Jelölje be a négyzetet az eltávolításhoz."
+    },
+    "polls.edit.votes_one": {
+      "text": "{label} ({count} szavazat)"
+    },
+    "polls.edit.votes_many": {
+      "text": "{label} ({count} szavazat)"
+    },
+    "polls.edit.submit": {
+      "text": "Módosítások mentése"
+    },
+    "polls.error.removal_confirm": {
+      "text": "Néhány eltávolított lehetőségre szavaztak. Erősítse meg az eltávolítást alább, majd mentsen újra."
+    },
+    "polls.error.multi_votes": {
+      "text": "Egy szavazó több lehetőséget választott, ezért a szavazás nem válhat egyválasztóssá."
+    },
+    "polls.error.rate_limited": {
+      "text": "Túl sok szavazást hozott létre a közelmúltban. Próbálja újra később."
+    },
+    "polls.delete.title": {
+      "text": "Szavazás törlése | Pollvotr"
+    },
+    "polls.delete.heading": {
+      "text": "Szavazás törlése"
+    },
+    "polls.delete.warning": {
+      "text": "A szavazás az összes szavazatával együtt törlődik. Ez nem vonható vissza."
+    },
+    "polls.delete.submit": {
+      "text": "Szavazás törlése"
+    },
+    "polls.delete.cancel": {
+      "text": "Szavazás megtartása"
     }
   }
 }

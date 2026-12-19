@@ -9,8 +9,8 @@ the expectations for datastore backups. See the
 
 | Data | Table | Retention setting | Cleanup behavior |
 | --- | --- | --- | --- |
-| Empty abandoned guests | `users` (`is_guest`) | `POLLVOTR_GUEST_RETENTION` (`720h`) | `guest_cleanup` removes guests older than the cutoff that own no group membership, poll, or vote. |
-| Polls, options, votes | `polls`, `poll_options`, `votes`, `vote_answers` | not yet age-based (poll retention is planned) | Removed with the creator's or voter's account (cascade). Votes record the account even on anonymous polls. |
+| Empty abandoned guests | `users` (`is_guest`) | `POLLVOTR_GUEST_RETENTION` (`720h`) | `guest_cleanup` removes guests older than the cutoff that own no group membership, poll, or vote (a guest who created a poll or cast a vote is kept, because deleting it would delete the poll or change results). |
+| Polls, options, votes | `polls`, `poll_options`, `votes`, `vote_answers` | not yet age-based (poll retention is planned) | Removed with the creator's or voter's account (cascade), by the creator deleting the poll, or by an administrator (audited); removing an option deletes its answers, and a vote left without answers is deleted. Votes record the account even on anonymous polls. |
 | Sign-in flow states | `oauth_states` | not age-based | `token_retention` removes consumed or expired states. |
 | Usage events | `usage_events` | `POLLVOTR_USAGE_RETENTION` (`2160h`) | `usage_retention` removes events older than the cutoff. |
 | Rate-limit windows | `rate_limit_buckets` | live for one window | `rate_limit_retention` removes expired windows. Keys are stored only as hashes. Not worth backing up. |
@@ -21,6 +21,7 @@ Notes:
 
 - Retention cleanup only removes expired, consumed, or over-age records. A
   negative or missing cutoff is rejected rather than treated as "delete all".
+- Poll creation counters (`poll.create`) are ordinary rate-limit windows.
 - Guest cleanup locks candidate accounts before checking membership so a
   concurrent join cannot be cascaded away.
 - Account deletion cascades owned rows (sessions, claim codes, identities,

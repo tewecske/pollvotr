@@ -765,6 +765,7 @@ var adminSectionDefs = []struct {
 	Route   string
 }{
 	{ID: "accounts", LabelID: "admin.nav.accounts", Route: "/admin/users"},
+	{ID: "polls", LabelID: "admin.nav.polls", Route: "/admin/polls"},
 	{ID: "audit", LabelID: "admin.nav.audit", Route: "/admin/audit"},
 	{ID: "system", LabelID: "admin.nav.system", Route: "/admin/system"},
 	{ID: "ratelimits", LabelID: "admin.nav.ratelimits", Route: "/admin/ratelimits"},
@@ -789,6 +790,18 @@ func (h *adminHandler) adminSections(language locale.Code, current string) []Adm
 }
 
 func (h *adminHandler) labels(language locale.Code) map[string]string {
+	labels := h.baseLabels(language)
+	if h.renderer != nil {
+		for _, id := range h.renderer.catalogs.Keys(language) {
+			if strings.HasPrefix(id, "admin.polls.") {
+				labels[strings.ReplaceAll(id, ".", "_")] = h.t(language, id)
+			}
+		}
+	}
+	return labels
+}
+
+func (h *adminHandler) baseLabels(language locale.Code) map[string]string {
 	return map[string]string{
 		"admin_title":                          h.t(language, "admin.title"),
 		"admin_heading":                        h.t(language, "admin.heading"),

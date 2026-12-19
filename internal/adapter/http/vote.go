@@ -33,6 +33,8 @@ type PollPageView struct {
 	SettingsURL string
 	CloseURL    string
 	ReopenURL   string
+	EditURL     string
+	DeleteURL   string
 	// DeadlinePassed asks the reopen form for a new deadline.
 	DeadlinePassed bool
 
@@ -132,6 +134,8 @@ func (h *pollHandler) renderPoll(writer http.ResponseWriter, request *http.Reque
 		SettingsURL: mustLocalePath(language, slugPath+"/settings"),
 		CloseURL:    mustLocalePath(language, slugPath+"/close"),
 		ReopenURL:   mustLocalePath(language, slugPath+"/reopen"),
+		EditURL:     mustLocalePath(language, slugPath+"/edit"),
+		DeleteURL:   mustLocalePath(language, slugPath+"/delete"),
 	}
 	if deadline := view.Poll.Deadline; deadline != nil {
 		pollPage.Deadline = time.Unix(*deadline, 0).UTC().Format("2006-01-02 15:04 UTC")

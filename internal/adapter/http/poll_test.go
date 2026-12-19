@@ -18,6 +18,7 @@ type pollUseCaseStub struct {
 	err       error
 	mine      service.MyPolls
 	options   pollOptionsStub
+	manage    pollManageStub
 }
 
 func (s *pollUseCaseStub) Create(_ context.Context, creatorID int64, input service.PollInput) (service.Poll, error) {

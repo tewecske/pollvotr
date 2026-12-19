@@ -150,6 +150,102 @@
   {{end}}
 {{end}}
 
+{{define "poll-edit-content"}}
+  {{with .PollForm}}
+  <form class="mt-6 grid max-w-3xl gap-6" method="post" action="{{.Action}}" data-testid="poll-edit-form">
+    <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+    <input type="hidden" name="version" value="{{.Version}}">
+    <fieldset class="fieldset">
+      <label class="fieldset-legend" for="poll-title">{{if .IsDate}}{{$.Labels.polls_form_title_date}}{{else}}{{$.Labels.polls_form_title}}{{end}}</label>
+      <input id="poll-title" class="input w-full" name="title" required maxlength="200" value="{{$.Form.Value "title"}}"{{with $.Form.Error "poll-title"}} aria-invalid="true"{{end}}>
+      {{with $.Form.Error "poll-title"}}<p class="text-sm text-error" role="alert">{{.}}</p>{{end}}
+    </fieldset>
+    <fieldset class="fieldset">
+      <label class="fieldset-legend" for="poll-description">{{$.Labels.polls_form_description}}</label>
+      <textarea id="poll-description" class="textarea w-full" name="description" rows="3" maxlength="2000">{{$.Form.Value "description"}}</textarea>
+    </fieldset>
+    {{if .IsDate}}
+    <p class="text-sm" data-testid="poll-time-zone">{{$.Labels.votes_form_time_zone}} {{.TimeZone}}</p>
+    <fieldset class="fieldset" aria-describedby="poll-slots-help">
+      <legend class="fieldset-legend">{{$.Labels.polls_form_slots}}</legend>
+      <p id="poll-slots-help" class="label whitespace-normal">{{$.Labels.polls_edit_slots_help}}</p>
+      {{with $.Form.Error "poll-slot-date-1"}}<p class="text-sm text-error" role="alert">{{.}}</p>{{end}}
+      <div class="grid gap-2">
+        {{range .Slots}}
+        <div class="grid grid-cols-3 gap-2" role="group" aria-label="{{$.Labels.polls_form_slot}} {{.Number}}">
+          <input type="hidden" name="slot_id" value="{{if .ID}}{{.ID}}{{end}}">
+          <input id="poll-slot-date-{{.Number}}" class="input w-full" type="date" name="slot_date" aria-label="{{$.Labels.polls_form_slot_date}} {{.Number}}" value="{{.Date}}">
+          <input id="poll-slot-start-{{.Number}}" class="input w-full" type="time" name="slot_start" aria-label="{{$.Labels.polls_form_slot_start}} {{.Number}}" value="{{.Start}}">
+          <input id="poll-slot-end-{{.Number}}" class="input w-full" type="time" name="slot_end" aria-label="{{$.Labels.polls_form_slot_end}} {{.Number}}" value="{{.End}}">
+        </div>
+        {{end}}
+      </div>
+    </fieldset>
+    {{else}}
+    <fieldset class="fieldset" aria-describedby="poll-options-help">
+      <legend class="fieldset-legend">{{$.Labels.polls_form_options}}</legend>
+      <p id="poll-options-help" class="label whitespace-normal">{{$.Labels.polls_edit_options_help}}</p>
+      {{with $.Form.Error "poll-option-1"}}<p class="text-sm text-error" role="alert">{{.}}</p>{{end}}
+      <div class="grid gap-2">
+        {{range .Options}}
+          <div>
+            <input type="hidden" name="option_id" value="{{if .ID}}{{.ID}}{{end}}">
+            <input id="poll-option-{{.Number}}" class="input w-full" name="option" maxlength="200" aria-label="{{$.Labels.polls_form_option}} {{.Number}}" placeholder="{{$.Labels.polls_form_option}} {{.Number}}" value="{{.Value}}">
+          </div>
+        {{end}}
+      </div>
+    </fieldset>
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend">{{$.Labels.polls_form_mode}}</legend>
+      <label class="label cursor-pointer justify-start gap-3">
+        <input type="radio" class="radio" name="mode" value="single"{{if not .Multiple}} checked{{end}}>
+        <span>{{$.Labels.polls_form_single}}</span>
+      </label>
+      <label class="label cursor-pointer justify-start gap-3">
+        <input type="radio" class="radio" name="mode" value="multiple"{{if .Multiple}} checked{{end}}>
+        <span>{{$.Labels.polls_form_multiple}}</span>
+      </label>
+    </fieldset>
+    <fieldset class="fieldset">
+      <label class="fieldset-legend" for="poll-max-choices">{{$.Labels.polls_form_max}}</label>
+      <input id="poll-max-choices" class="input w-40" type="number" name="max_choices" min="2" max="30" value="{{.MaxChoices}}" aria-describedby="poll-max-help">
+      <p id="poll-max-help" class="label whitespace-normal">{{$.Labels.polls_edit_max_help}}</p>
+      {{with $.Form.Error "poll-max-choices"}}<p class="text-sm text-error" role="alert">{{.}}</p>{{end}}
+    </fieldset>
+    {{end}}
+    {{if .ConfirmRemoval}}
+    <fieldset class="fieldset rounded-box border border-warning p-4" data-testid="poll-edit-confirm">
+      <legend class="fieldset-legend">{{$.Labels.polls_edit_confirm_heading}}</legend>
+      <label class="label cursor-pointer justify-start gap-3 whitespace-normal">
+        <input type="checkbox" class="checkbox" name="confirm_removal" value="1" data-testid="poll-edit-confirm-removal">
+        <span>{{.ConfirmMessage}}</span>
+      </label>
+    </fieldset>
+    {{end}}
+    <div class="flex gap-2">
+      <button class="btn btn-primary" type="submit" data-testid="poll-edit-submit">{{$.Labels.polls_edit_submit}}</button>
+      <a class="btn" href="{{.BackURL}}">{{$.Labels.polls_settings_back}}</a>
+    </div>
+  </form>
+  {{end}}
+{{end}}
+
+{{define "poll-delete-content"}}
+  {{with .PollForm}}
+  <section class="card card-border bg-base-100 shadow-sm mt-6 max-w-3xl" aria-labelledby="poll-delete-heading">
+    <div class="card-body">
+      <h2 id="poll-delete-heading" class="card-title">{{.PollTitle}}</h2>
+      <p>{{$.Labels.polls_delete_warning}}</p>
+      <form class="flex gap-2" method="post" action="{{.Action}}" data-testid="poll-delete-form">
+        <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+        <button class="btn btn-error" type="submit" data-testid="poll-delete-confirm">{{$.Labels.polls_delete_submit}}</button>
+        <a class="btn" href="{{.BackURL}}">{{$.Labels.polls_delete_cancel}}</a>
+      </form>
+    </div>
+  </section>
+  {{end}}
+{{end}}
+
 {{define "poll-list-content"}}
   {{with .MyPolls}}
   <div class="mt-4"><a class="btn btn-primary" href="{{.NewURL}}">{{$.Labels.polls_create}}</a></div>
@@ -211,7 +307,9 @@
     <div class="card-body">
       <h2 id="poll-manage-heading" class="card-title">{{$.Labels.polls_manage_heading}}</h2>
       <div class="flex flex-wrap items-end gap-4">
+        <a class="btn" href="{{.EditURL}}" data-testid="poll-edit-link">{{$.Labels.polls_manage_edit}}</a>
         <a class="btn" href="{{.SettingsURL}}" data-testid="poll-settings-link">{{$.Labels.polls_manage_settings}}</a>
+        <a class="btn btn-error btn-outline" href="{{.DeleteURL}}" data-testid="poll-delete-link">{{$.Labels.polls_manage_delete}}</a>
         {{if .View.Closed}}
         <form class="flex flex-wrap items-end gap-2" method="post" action="{{.ReopenURL}}" data-testid="poll-reopen-form">
           <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">

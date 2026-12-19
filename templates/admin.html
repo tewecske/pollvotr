@@ -24,6 +24,8 @@
       {{template "admin-usage-content" .}}
     {{else if and .Admin (eq .Admin.Page "suspicious")}}
       {{template "admin-suspicious-content" .}}
+    {{else if and .Admin (eq .Admin.Page "polls")}}
+      {{template "admin-polls-content" .}}
     {{else if and .Admin (eq .Admin.Page "users")}}
       {{template "admin-users-content" .}}
     {{else}}
@@ -674,6 +676,57 @@
         {{end}}
       </nav>
     {{end}}
+  </div>
+  {{end}}
+{{end}}
+
+{{define "admin-polls-content"}}
+  {{with .Admin.Polls}}
+  <div class="mt-6 grid gap-6 w-full max-w-5xl">
+    <p class="text-sm opacity-70">{{$.Description}}</p>
+    <div class="overflow-x-auto">
+      <table class="table" aria-label="{{$.Labels.admin_polls_heading}}" data-testid="admin-polls">
+        <thead>
+          <tr>
+            <th scope="col">{{$.Labels.admin_polls_col_title}}</th>
+            <th scope="col">{{$.Labels.admin_polls_col_creator}}</th>
+            <th scope="col">{{$.Labels.admin_polls_col_created}}</th>
+            <th scope="col">{{$.Labels.admin_polls_col_votes}}</th>
+            <th scope="col"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Rows}}
+          <tr data-poll-slug="{{.Slug}}">
+            <td><a class="link" href="{{.URL}}">{{.Title}}</a></td>
+            <td>{{.Creator}}{{if .CreatorGuest}} <span class="badge badge-ghost badge-sm">{{$.Labels.admin_polls_guest}}</span>{{end}}</td>
+            <td>{{.CreatedAt}}</td>
+            <td>{{.Votes}}</td>
+            <td class="text-right">
+              <form method="post" action="{{.DeleteURL}}" hx-post="{{.DeleteURL}}" hx-target="#page-content"
+                    hx-swap="outerHTML" hx-disabled-elt="this" hx-confirm="{{$.Labels.admin_polls_delete_confirm}}">
+                <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+                <button class="btn btn-xs btn-error" type="submit" data-testid="admin-poll-delete">{{$.Labels.admin_polls_delete}}</button>
+              </form>
+            </td>
+          </tr>
+          {{else}}
+          <tr><td colspan="5" class="text-sm opacity-70">{{$.Labels.admin_polls_empty}}</td></tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    <nav class="flex items-center gap-3" aria-label="pagination">
+      {{if .HasPrevious}}
+        <a class="btn btn-sm" href="{{.PreviousURL}}" hx-get="{{.PreviousURL}}"
+           hx-target="#page-content" hx-swap="outerHTML" hx-push-url="true">{{$.Labels.admin_prev}}</a>
+      {{end}}
+      <span class="text-sm opacity-70">{{.Page}} / {{.Pages}}</span>
+      {{if .HasNext}}
+        <a class="btn btn-sm" href="{{.NextURL}}" hx-get="{{.NextURL}}"
+           hx-target="#page-content" hx-swap="outerHTML" hx-push-url="true">{{$.Labels.admin_next}}</a>
+      {{end}}
+    </nav>
   </div>
   {{end}}
 {{end}}
