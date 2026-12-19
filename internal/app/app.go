@@ -32,6 +32,7 @@ type Graph struct {
 	OAuthIdentities       *postgresstore.OAuthIdentityRepository
 	Groups                *postgresstore.GroupRepository
 	GroupMemberships      *postgresstore.GroupMembershipRepository
+	PollRepository        *postgresstore.PollRepository
 	AdminUsers            *postgresstore.AdminUserRepository
 	AuditLogs             *postgresstore.AuditLogRepository
 	Retention             *postgresstore.RetentionRepository
@@ -49,6 +50,8 @@ type Graph struct {
 	Theme                 *service.ThemeService
 	LocaleSettings        *service.LocaleSettingsService
 	Group                 *service.GroupService
+	Polls                 *service.PollService
+	Votes                 *service.VoteService
 	GroupJoin             *service.RateLimitedGroupJoiner
 	AdminAccounts         *service.AdminAccountService
 	AdminDiagnostics      *service.AdminDiagnosticsService
@@ -140,6 +143,10 @@ func New(database *sql.DB, appConfig config.Config) (*Graph, error) {
 	if err != nil {
 		return nil, fmt.Errorf("construct group membership repository: %w", err)
 	}
+	pollRepository, err := postgresstore.NewPollRepository(database)
+	if err != nil {
+		return nil, fmt.Errorf("construct poll repository: %w", err)
+	}
 	adminUsersRepository, err := postgresstore.NewAdminUserRepository(database)
 	if err != nil {
 		return nil, fmt.Errorf("construct admin user repository: %w", err)
@@ -230,6 +237,14 @@ func New(database *sql.DB, appConfig config.Config) (*Graph, error) {
 	if err != nil {
 		return nil, fmt.Errorf("construct group service: %w", err)
 	}
+	pollService, err := service.NewPollService(pollRepository)
+	if err != nil {
+		return nil, fmt.Errorf("construct poll service: %w", err)
+	}
+	voteService, err := service.NewVoteService(pollRepository, users)
+	if err != nil {
+		return nil, fmt.Errorf("construct vote service: %w", err)
+	}
 	groupJoinLimiter, _, err := newSharedRateLimiter(database, "group-join", service.RateLimitConfig{Limit: 20, Window: time.Minute})
 	if err != nil {
 		return nil, fmt.Errorf("construct group join rate limiter: %w", err)
@@ -310,6 +325,7 @@ func New(database *sql.DB, appConfig config.Config) (*Graph, error) {
 		OAuthIdentities:       oauthIdentities,
 		Groups:                groupsRepository,
 		GroupMemberships:      groupMembershipsRepository,
+		PollRepository:        pollRepository,
 		AdminUsers:            adminUsersRepository,
 		AuditLogs:             auditLogRepository,
 		Retention:             retentionRepository,
@@ -327,6 +343,8 @@ func New(database *sql.DB, appConfig config.Config) (*Graph, error) {
 		Theme:                 theme,
 		LocaleSettings:        localeSettings,
 		Group:                 groupService,
+		Polls:                 pollService,
+		Votes:                 voteService,
 		GroupJoin:             groupJoinService,
 		AdminAccounts:         adminAccounts,
 		AdminDiagnostics:      adminDiagnostics,

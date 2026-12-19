@@ -1,0 +1,118 @@
+{
+  "messages": {
+    "polls.nav": {
+      "text": "Szavazataim"
+    },
+    "polls.create": {
+      "text": "Szavazás létrehozása"
+    },
+    "polls.list.title": {
+      "text": "Szavazataim | Pollvotr"
+    },
+    "polls.list.heading": {
+      "text": "Szavazataim"
+    },
+    "polls.list.created": {
+      "text": "Általam létrehozott szavazások"
+    },
+    "polls.list.voted": {
+      "text": "Szavazások, ahol szavaztam"
+    },
+    "polls.list.empty_created": {
+      "text": "Még nem hoztál létre szavazást."
+    },
+    "polls.list.empty_voted": {
+      "text": "Még nem szavaztál egyetlen szavazásban sem."
+    },
+    "polls.list.col_title": {
+      "text": "Szavazás"
+    },
+    "polls.list.col_votes": {
+      "text": "Szavazók"
+    },
+    "polls.list.col_status": {
+      "text": "Állapot"
+    },
+    "polls.status.open": {
+      "text": "Nyitott"
+    },
+    "polls.status.closed": {
+      "text": "Lezárt"
+    },
+    "polls.new.title": {
+      "text": "Szavazás létrehozása | Pollvotr"
+    },
+    "polls.new.heading": {
+      "text": "Szavazás létrehozása"
+    },
+    "polls.form.title": {
+      "text": "Kérdés"
+    },
+    "polls.form.description": {
+      "text": "Leírás (nem kötelező)"
+    },
+    "polls.form.options": {
+      "text": "Válaszlehetőségek"
+    },
+    "polls.form.options_help": {
+      "text": "Adj meg 2-30 lehetőséget. A felesleges mezőket hagyd üresen."
+    },
+    "polls.form.option": {
+      "text": "Lehetőség"
+    },
+    "polls.form.mode": {
+      "text": "Választás"
+    },
+    "polls.form.single": {
+      "text": "Egy válasz: szavazatonként egy lehetőség"
+    },
+    "polls.form.multiple": {
+      "text": "Több válasz: szavazatonként több lehetőség"
+    },
+    "polls.form.max": {
+      "text": "Legfeljebb ennyi lehetőség szavazatonként (nem kötelező)"
+    },
+    "polls.form.max_help": {
+      "text": "Csak több válasznál: 2-től a lehetőségek számáig. Hagyd üresen, ha nincs korlát."
+    },
+    "polls.form.names_note": {
+      "text": "A szavazók neve megjelenik a választásaik mellett."
+    },
+    "polls.form.submit": {
+      "text": "Szavazás létrehozása"
+    },
+    "polls.error.title": {
+      "text": "Adj meg legfeljebb 200 karakteres kérdést."
+    },
+    "polls.error.description": {
+      "text": "A leírás legfeljebb 2000 karakter lehet."
+    },
+    "polls.error.options": {
+      "text": "Adj meg 2-30 különböző lehetőséget, egyenként legfeljebb 200 karakterrel."
+    },
+    "polls.error.max_choices": {
+      "text": "A korlát csak több válasznál adható meg, és 2 és a lehetőségek száma közötti szám lehet."
+    },
+    "polls.error.generic": {
+      "text": "A szavazást nem sikerült elmenteni. Próbáld újra."
+    },
+    "polls.poll.share": {
+      "text": "Szavazás megosztása"
+    },
+    "polls.poll.link": {
+      "text": "A szavazás hivatkozása"
+    },
+    "polls.poll.copy": {
+      "text": "Hivatkozás másolása"
+    },
+    "polls.poll.copied": {
+      "text": "Hivatkozás átmásolva"
+    },
+    "polls.poll.closed": {
+      "text": "Ez a szavazás lezárult."
+    },
+    "polls.poll.creator_note": {
+      "text": "Te hoztad létre ezt a szavazást, ezért az eredményt mindig látod."
+    }
+  }
+}

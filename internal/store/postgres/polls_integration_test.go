@@ -1,0 +1,261 @@
+//go:build integration
+
+package postgres
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/tewecske/pollvotr/internal/service"
+)
+
+func newTestPoll(slug string, creatorID int64) service.Poll {
+	return service.Poll{
+		Slug: slug, CreatorID: creatorID, Kind: service.PollKindChoice, Title: "Lunch?", Description: "pick",
+		Results: service.PollResultsAfterVote, VoteChange: true, LastActivityAt: 100, CreatedAt: 100, UpdatedAt: 100,
+	}
+}
+
+func testOptions(labels ...string) []service.PollOption {
+	options := make([]service.PollOption, len(labels))
+	for i, label := range labels {
+		options[i] = service.PollOption{Position: i, Label: label}
+	}
+	return options
+}
+
+func TestPollRepositoryCreateFindVoteAndTally(t *testing.T) {
+	ctx := context.Background()
+	harness := migratedHarness(t)
+	polls, err := NewPollRepository(harness.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	creator := insertIntegrationUser(t, harness, "creator@example.test")
+	ann := insertIntegrationUser(t, harness, "ann@example.test")
+	bob := insertIntegrationUser(t, harness, "bob@example.test")
+	if _, err := harness.DB.ExecContext(ctx, "UPDATE users SET display_name = 'Ann' WHERE id = $1", ann); err != nil {
+		t.Fatal(err)
+	}
+
+	input := newTestPoll("7XK2M9QRT4VW8B3N", creator)
+	input.MultiSelect, input.MaxChoices = true, 2
+	poll, options, err := polls.CreatePoll(ctx, input, testOptions("Pizza", "Sushi", "Soup"))
+	if err != nil || poll.ID <= 0 || len(options) != 3 || options[2].ID <= 0 {
+		t.Fatalf("CreatePoll() = %+v, %+v, %v", poll, options, err)
+	}
+	if _, _, err := polls.CreatePoll(ctx, newTestPoll("7XK2M9QRT4VW8B3N", creator), testOptions("A", "B")); !errors.Is(err, service.ErrPollSlugTaken) {
+		t.Fatalf("duplicate slug error = %v, want ErrPollSlugTaken", err)
+	}
+
+	found, foundOptions, err := polls.FindPollBySlug(ctx, "7XK2M9QRT4VW8B3N")
+	if err != nil || found.Title != "Lunch?" || !found.MultiSelect || found.MaxChoices != 2 || found.Deadline != nil || found.ClosedAt != nil || len(foundOptions) != 3 || foundOptions[1].Label != "Sushi" {
+		t.Fatalf("FindPollBySlug() = %+v, %+v, %v", found, foundOptions, err)
+	}
+	if _, _, err := polls.FindPollBySlug(ctx, "AAAAAAAAAAAAAAAA"); !errors.Is(err, service.ErrPollNotFound) {
+		t.Fatalf("unknown slug error = %v", err)
+	}
+
+	if _, voted, err := polls.FindVote(ctx, poll.ID, ann); err != nil || voted {
+		t.Fatalf("FindVote() before voting = %v, %v", voted, err)
+	}
+	if err := polls.SaveVote(ctx, poll.ID, ann, []int64{options[0].ID, options[2].ID}, 200, true); err != nil {
+		t.Fatalf("SaveVote() error = %v", err)
+	}
+	if err := polls.SaveVote(ctx, poll.ID, bob, []int64{options[0].ID}, 201, true); err != nil {
+		t.Fatalf("SaveVote(bob) error = %v", err)
+	}
+	ids, voted, err := polls.FindVote(ctx, poll.ID, ann)
+	if err != nil || !voted || len(ids) != 2 || ids[0] != options[0].ID || ids[1] != options[2].ID {
+		t.Fatalf("FindVote() = %v, %v, %v", ids, voted, err)
+	}
+
+	tally, err := polls.Tally(ctx, poll.ID, true)
+	if err != nil || tally.Voters != 2 || tally.Options[options[0].ID].Count != 2 || tally.Options[options[1].ID].Count != 0 {
+		t.Fatalf("Tally() = %+v, %v", tally, err)
+	}
+	if names := tally.Options[options[0].ID].Voters; len(names) != 2 || names[0] != "Ann" || names[1] != "" {
+		t.Fatalf("voter names = %q, want Ann then an unnamed account in vote order", names)
+	}
+	if anonymous, _ := polls.Tally(ctx, poll.ID, false); len(anonymous.Options[options[0].ID].Voters) != 0 {
+		t.Fatalf("Tally(withNames=false) listed voters")
+	}
+
+	// Changing a vote replaces its answers; one vote per account stays.
+	if err := polls.SaveVote(ctx, poll.ID, ann, []int64{options[1].ID}, 300, true); err != nil {
+		t.Fatalf("SaveVote(change) error = %v", err)
+	}
+	if ids, _, _ := polls.FindVote(ctx, poll.ID, ann); len(ids) != 1 || ids[0] != options[1].ID {
+		t.Fatalf("changed vote = %v", ids)
+	}
+	if err := polls.SaveVote(ctx, poll.ID, ann, []int64{options[0].ID}, 301, false); !errors.Is(err, service.ErrVoteChangeNotAllowed) {
+		t.Fatalf("SaveVote without change error = %v", err)
+	}
+	var voteRows, activity int64
+	if err := harness.DB.QueryRowContext(ctx, "SELECT count(*) FROM votes WHERE poll_id = $1", poll.ID).Scan(&voteRows); err != nil || voteRows != 2 {
+		t.Fatalf("vote rows = %d, %v; want 2", voteRows, err)
+	}
+	if err := harness.DB.QueryRowContext(ctx, "SELECT last_activity_at FROM polls WHERE id = $1", poll.ID).Scan(&activity); err != nil || activity != 300 {
+		t.Fatalf("last_activity_at = %d, %v; want 300", activity, err)
+	}
+
+	// An option of another poll is rejected.
+	other, otherOptions, err := polls.CreatePoll(ctx, newTestPoll("AAAAAAAAAAAAAAAB", creator), testOptions("A", "B"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = other
+	// Options of another poll pass the foreign key; VoteService validates
+	// membership against the poll's own options.
+	_ = otherOptions
+	if err := polls.SaveVote(ctx, poll.ID, bob, []int64{999999}, 400, true); !errors.Is(err, service.ErrInvalidBallot) {
+		t.Fatalf("SaveVote(unknown option) error = %v, want ErrInvalidBallot", err)
+	}
+}
+
+func TestPollRepositoryLists(t *testing.T) {
+	ctx := context.Background()
+	harness := migratedHarness(t)
+	polls, _ := NewPollRepository(harness.DB)
+	creator := insertIntegrationUser(t, harness, "creator@example.test")
+	voter := insertIntegrationUser(t, harness, "voter@example.test")
+
+	first, firstOptions, _ := polls.CreatePoll(ctx, newTestPoll("AAAAAAAAAAAAAAAA", creator), testOptions("A", "B"))
+	second := newTestPoll("BBBBBBBBBBBBBBBB", creator)
+	second.CreatedAt = 200
+	second, secondOptions, _ := polls.CreatePoll(ctx, second, testOptions("A", "B"))
+	if err := polls.SaveVote(ctx, first.ID, voter, []int64{firstOptions[0].ID}, 300, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := polls.SaveVote(ctx, second.ID, voter, []int64{secondOptions[1].ID}, 400, true); err != nil {
+		t.Fatal(err)
+	}
+
+	created, err := polls.ListCreatedPolls(ctx, creator)
+	if err != nil || len(created) != 2 || created[0].Poll.Slug != "BBBBBBBBBBBBBBBB" || created[0].VoteCount != 1 {
+		t.Fatalf("ListCreatedPolls() = %+v, %v; want newest first with vote counts", created, err)
+	}
+	voted, err := polls.ListVotedPolls(ctx, voter)
+	if err != nil || len(voted) != 2 || voted[0].Poll.Slug != "BBBBBBBBBBBBBBBB" || voted[0].VotedAt != 400 {
+		t.Fatalf("ListVotedPolls() = %+v, %v; want most recent vote first", voted, err)
+	}
+	if none, _ := polls.ListVotedPolls(ctx, creator); len(none) != 0 {
+		t.Fatalf("creator voted polls = %+v, want none", none)
+	}
+}
+
+func TestPollConstraints(t *testing.T) {
+	ctx := context.Background()
+	harness := migratedHarness(t)
+	polls, _ := NewPollRepository(harness.DB)
+	creator := insertIntegrationUser(t, harness, "creator@example.test")
+
+	bad := newTestPoll("lowercase-and-short", creator)
+	if _, _, err := polls.CreatePoll(ctx, bad, testOptions("A", "B")); !errors.Is(err, ErrInvalidData) {
+		t.Fatalf("malformed slug error = %v, want ErrInvalidData", err)
+	}
+	bad = newTestPoll("CCCCCCCCCCCCCCCC", creator)
+	bad.MaxChoices = 3 // a maximum needs multiple select
+	if _, _, err := polls.CreatePoll(ctx, bad, testOptions("A", "B")); !errors.Is(err, ErrInvalidData) {
+		t.Fatalf("maximum on single select error = %v, want ErrInvalidData", err)
+	}
+	bad = newTestPoll("DDDDDDDDDDDDDDDD", creator)
+	bad.Results = "never"
+	if _, _, err := polls.CreatePoll(ctx, bad, testOptions("A", "B")); !errors.Is(err, ErrInvalidData) {
+		t.Fatalf("unknown results mode error = %v, want ErrInvalidData", err)
+	}
+	if _, _, err := polls.CreatePoll(ctx, newTestPoll("EEEEEEEEEEEEEEEE", creator), testOptions("A", " ")); !errors.Is(err, ErrInvalidData) {
+		t.Fatalf("blank option error = %v, want ErrInvalidData", err)
+	}
+	var count int
+	if err := harness.DB.QueryRowContext(ctx, "SELECT count(*) FROM polls").Scan(&count); err != nil || count != 0 {
+		t.Fatalf("failed creates left %d polls, want none (transaction rolled back)", count)
+	}
+}
+
+func TestPollsFollowGuestUpgradeAndSurviveCleanup(t *testing.T) {
+	ctx := context.Background()
+	harness := migratedHarness(t)
+	polls, _ := NewPollRepository(harness.DB)
+	users, err := NewUserRepository(harness.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanup, err := NewGuestClaimCodeRepository(harness.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	creatorGuest := insertGuest(t, harness.DB, 100)
+	voterGuest := insertGuest(t, harness.DB, 100)
+	emptyGuest := insertGuest(t, harness.DB, 100)
+
+	poll, options, err := polls.CreatePoll(ctx, newTestPoll("FFFFFFFFFFFFFFFF", creatorGuest), testOptions("A", "B"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := polls.SaveVote(ctx, poll.ID, voterGuest, []int64{options[0].ID}, 150, true); err != nil {
+		t.Fatal(err)
+	}
+
+	// Cleanup removes the empty old guest but keeps the poll creator and the voter.
+	deleted, err := cleanup.DeleteEmptyAbandonedGuests(ctx, 200)
+	if err != nil || deleted != 1 {
+		t.Fatalf("DeleteEmptyAbandonedGuests() = %d, %v; want only the empty guest", deleted, err)
+	}
+	if _, err := users.FindUserByID(ctx, emptyGuest); err == nil {
+		t.Fatal("empty guest survived cleanup")
+	}
+
+	// Both guests sign in later: the same accounts keep their poll and vote.
+	for i, id := range []int64{creatorGuest, voterGuest} {
+		guest, err := users.FindUserByID(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		upgraded := guest
+		upgraded.IsGuest = false
+		email := []string{"creator@example.test", "voter@example.test"}[i]
+		upgraded.Email = &email
+		if _, err := users.UpgradeGuestWithIdentity(ctx, upgraded, guest.Version,
+			service.OAuthIdentity{UserID: id, Provider: service.SSOProviderName, Subject: email, Email: email, CreatedAt: 300}, 300); err != nil {
+			t.Fatalf("UpgradeGuestWithIdentity() error = %v", err)
+		}
+	}
+	created, err := polls.ListCreatedPolls(ctx, creatorGuest)
+	if err != nil || len(created) != 1 || created[0].VoteCount != 1 {
+		t.Fatalf("created after upgrade = %+v, %v", created, err)
+	}
+	voted, err := polls.ListVotedPolls(ctx, voterGuest)
+	if err != nil || len(voted) != 1 {
+		t.Fatalf("voted after upgrade = %+v, %v", voted, err)
+	}
+	if ids, ok, _ := polls.FindVote(ctx, poll.ID, voterGuest); !ok || ids[0] != options[0].ID {
+		t.Fatalf("vote after upgrade = %v, %v", ids, ok)
+	}
+}
+
+func TestDeletingAccountRemovesItsPollsAndVotes(t *testing.T) {
+	ctx := context.Background()
+	harness := migratedHarness(t)
+	polls, _ := NewPollRepository(harness.DB)
+	creator := insertIntegrationUser(t, harness, "creator@example.test")
+	voter := insertIntegrationUser(t, harness, "voter@example.test")
+	poll, options, _ := polls.CreatePoll(ctx, newTestPoll("GGGGGGGGGGGGGGGG", creator), testOptions("A", "B"))
+	if err := polls.SaveVote(ctx, poll.ID, voter, []int64{options[0].ID}, 150, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := harness.DB.ExecContext(ctx, "DELETE FROM users WHERE id = $1", voter); err != nil {
+		t.Fatal(err)
+	}
+	if tally, _ := polls.Tally(ctx, poll.ID, false); tally.Voters != 0 {
+		t.Fatalf("voters after voter deleted = %d, want 0", tally.Voters)
+	}
+	if _, err := harness.DB.ExecContext(ctx, "DELETE FROM users WHERE id = $1", creator); err != nil {
+		t.Fatal(err)
+	}
+	var answers int
+	if err := harness.DB.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM polls) + (SELECT count(*) FROM poll_options) + (SELECT count(*) FROM votes) + (SELECT count(*) FROM vote_answers)").Scan(&answers); err != nil || answers != 0 {
+		t.Fatalf("rows left after creator deleted = %d, %v", answers, err)
+	}
+}

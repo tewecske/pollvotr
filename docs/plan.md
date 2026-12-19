@@ -67,4 +67,5 @@ or for a yes to start it, before the first issue needs it.
 | # | State |
 | --- | --- |
 | 1 | merged as #8 on 2026-12-19 |
-| 2 to 7 | not started; design reviewed by the owner on 2026-12-19 |
+| 2 | PR open |
+| 3 to 7 | not started; design reviewed by the owner on 2026-12-19 |

@@ -62,6 +62,7 @@ func newRouterWithServices(recoveryLogger *slog.Logger, requestLogger middleware
 	registerGuestRoutes(mux, auth)
 	registerSettingsRoutes(mux, newSettingsHandler(renderer, dependencies))
 	registerGroupRoutes(mux, newGroupHandler(renderer, dependencies))
+	registerPollRoutes(mux, newPollHandler(renderer, auth, dependencies))
 	registerAdminRoutes(mux, newAdminHandler(renderer, dependencies))
 
 	shared := []middleware.Middleware{
@@ -207,7 +208,7 @@ func homeLabels(renderer *PageRenderer, language locale.Code) (map[string]string
 		"home.title", "home.heading", "home.description", "home.intro",
 		"home.choice_heading", "home.choice_text", "home.date_heading", "home.date_text",
 		"home.link_heading", "home.link_text", "home.guest_heading", "home.guest_text",
-		"home.create", "home.sign_in", "home.guest_banner", "home.account_heading", "home.error.rate_limited",
+		"home.create", "polls.nav", "home.sign_in", "home.guest_banner", "home.account_heading", "home.error.rate_limited",
 	}
 	labels := make(map[string]string, len(ids))
 	for _, id := range ids {
@@ -239,7 +240,10 @@ func primaryNavigation(renderer *PageRenderer, language locale.Code, authenticat
 		{messageID: "nav.about", route: "/about"},
 	}
 	if authenticated {
-		defs = append(defs, navigationDefinition{messageID: "groups.nav", route: "/groups"})
+		defs = append(defs,
+			navigationDefinition{messageID: "polls.nav", route: "/polls"},
+			navigationDefinition{messageID: "groups.nav", route: "/groups"},
+		)
 	}
 	navigation := make([]NavigationItem, 0, len(defs))
 	for _, def := range defs {

@@ -1,0 +1,118 @@
+{
+  "messages": {
+    "polls.nav": {
+      "text": "My polls"
+    },
+    "polls.create": {
+      "text": "Create a poll"
+    },
+    "polls.list.title": {
+      "text": "My polls | Pollvotr"
+    },
+    "polls.list.heading": {
+      "text": "My polls"
+    },
+    "polls.list.created": {
+      "text": "Polls I created"
+    },
+    "polls.list.voted": {
+      "text": "Polls I voted in"
+    },
+    "polls.list.empty_created": {
+      "text": "You have not created a poll yet."
+    },
+    "polls.list.empty_voted": {
+      "text": "You have not voted in a poll yet."
+    },
+    "polls.list.col_title": {
+      "text": "Poll"
+    },
+    "polls.list.col_votes": {
+      "text": "Voters"
+    },
+    "polls.list.col_status": {
+      "text": "Status"
+    },
+    "polls.status.open": {
+      "text": "Open"
+    },
+    "polls.status.closed": {
+      "text": "Closed"
+    },
+    "polls.new.title": {
+      "text": "Create a poll | Pollvotr"
+    },
+    "polls.new.heading": {
+      "text": "Create a poll"
+    },
+    "polls.form.title": {
+      "text": "Question"
+    },
+    "polls.form.description": {
+      "text": "Description (optional)"
+    },
+    "polls.form.options": {
+      "text": "Options"
+    },
+    "polls.form.options_help": {
+      "text": "Enter 2 to 30 options. Leave unused fields empty."
+    },
+    "polls.form.option": {
+      "text": "Option"
+    },
+    "polls.form.mode": {
+      "text": "Selection"
+    },
+    "polls.form.single": {
+      "text": "Single select: one option per vote"
+    },
+    "polls.form.multiple": {
+      "text": "Multiple select: several options per vote"
+    },
+    "polls.form.max": {
+      "text": "Maximum options per vote (optional)"
+    },
+    "polls.form.max_help": {
+      "text": "Only for multiple select: from 2 up to the number of options. Leave empty for no maximum."
+    },
+    "polls.form.names_note": {
+      "text": "Voters' names are shown next to their choices."
+    },
+    "polls.form.submit": {
+      "text": "Create poll"
+    },
+    "polls.error.title": {
+      "text": "Enter a question of up to 200 characters."
+    },
+    "polls.error.description": {
+      "text": "The description can have up to 2,000 characters."
+    },
+    "polls.error.options": {
+      "text": "Enter 2 to 30 different options of up to 200 characters each."
+    },
+    "polls.error.max_choices": {
+      "text": "The maximum needs multiple select and a number from 2 to the number of options."
+    },
+    "polls.error.generic": {
+      "text": "The poll could not be saved. Try again."
+    },
+    "polls.poll.share": {
+      "text": "Share this poll"
+    },
+    "polls.poll.link": {
+      "text": "Poll link"
+    },
+    "polls.poll.copy": {
+      "text": "Copy link"
+    },
+    "polls.poll.copied": {
+      "text": "Link copied"
+    },
+    "polls.poll.closed": {
+      "text": "This poll is closed."
+    },
+    "polls.poll.creator_note": {
+      "text": "You created this poll, so you always see the results."
+    }
+  }
+}

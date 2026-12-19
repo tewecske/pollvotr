@@ -31,6 +31,9 @@ type Dependencies struct {
 	LocaleSettings LocaleSettingsUpdater
 	ThemeUpdater   AccountThemeUpdater
 
+	Polls PollUseCases
+	Votes VoteUseCases
+
 	Groups       GroupUseCases
 	GroupInvites GroupInviter
 	JoinGroup    JoinRateLimitedGroupJoiner
@@ -64,6 +67,19 @@ type Dependencies struct {
 	// TrustedProxy is the reverse proxy address or network whose
 	// X-Forwarded-For header identifies the client for rate limits and audit.
 	TrustedProxy string
+}
+
+// PollUseCases creates polls and lists an account's polls.
+type PollUseCases interface {
+	Create(context.Context, int64, service.PollInput) (service.Poll, error)
+	Mine(context.Context, int64) (service.MyPolls, error)
+}
+
+// VoteUseCases builds poll pages and records votes.
+type VoteUseCases interface {
+	View(context.Context, string, service.User) (service.PollView, error)
+	Check(context.Context, service.VoteInput) error
+	Cast(context.Context, service.VoteInput) error
 }
 
 // AdminAccountLister lists accounts for the administrator area.

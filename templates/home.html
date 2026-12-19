@@ -16,6 +16,11 @@
       </form>
       <a class="btn btn-ghost" href="{{.SignInURL}}">{{.Labels.home_sign_in}}</a>
     </div>
+  {{else}}
+    <div class="mt-6 flex flex-wrap items-center gap-3">
+      <a class="btn btn-primary" href="/{{.Language}}/polls/new" data-testid="home-new-poll">{{.Labels.home_create}}</a>
+      <a class="btn btn-ghost" href="/{{.Language}}/polls">{{.Labels.polls_nav}}</a>
+    </div>
   {{end}}
   <div class="mt-8 grid gap-4 sm:grid-cols-2 max-w-3xl">
     <section class="card card-border bg-base-100 shadow-sm" aria-labelledby="home-choice-heading">

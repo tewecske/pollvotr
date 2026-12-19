@@ -205,6 +205,14 @@ func (h *authHandler) translate(language locale.Code, id string) string {
 	return value
 }
 
+func (h *authHandler) translateWith(language locale.Code, id string, values map[string]string) string {
+	value, err := h.renderer.catalogs.Translate(language, id, values)
+	if err != nil {
+		return id
+	}
+	return value
+}
+
 func requestLanguage(request *http.Request) (locale.Code, bool) {
 	language, _, ok := locale.ParsePath(request.URL.Path)
 	return language, ok
