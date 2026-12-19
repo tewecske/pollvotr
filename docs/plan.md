@@ -24,8 +24,8 @@ issues 3 and 4 can run side by side.
 | 3 | Poll options: results visibility, anonymous, deadline, vote changes, signed-in only, close and reopen | M2 Polls | 2 | A |
 | 4 | Date polls: slots with time zone, yes/maybe/no answers, results table, best slot | M2 Polls | 2 | B |
 | 5 | Edit and delete polls, administrator poll list and deletion (audited), guest retention keeps poll creators and voters, poll creation rate limit | M2 Polls | 3, 4 | solo |
-| 6 | Poll retention: idle auto-close, warning mail one month before, deletion one year after closing | M2 Polls | 5 | solo |
-| 7 | Deploy: Hydra client, `modules/pollvotr.nix` in nixos-config, Cloudflare route `poll.200iq.link` to `127.0.0.1:28091` | M3 Release | 6 | manager |
+| 6 | merged as #13 on 2026-12-19 |
+| 7 | Deploy: Hydra client, `modules/pollvotr.nix` in nixos-config, Cloudflare route `poll.200iq.link` to `127.0.0.1:28091` | M3 Release | 6 | merged as #13 on 2026-12-19 |
 
 Groups stay from the template, unused by polls for now (owner, 2026-12-19).
 
@@ -71,5 +71,5 @@ or for a yes to start it, before the first issue needs it.
 | 3 | merged as #10 on 2026-12-19 |
 | 4 | merged as #11 on 2026-12-19 |
 | 5 | merged as #12 on 2026-12-19 |
-| 6 | in review |
+| 6 | merged as #13 on 2026-12-19 |
 | 7 | not started |
