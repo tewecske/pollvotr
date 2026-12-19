@@ -2,7 +2,7 @@
   "messages": {
     "about.title": {"text": "Névjegy | Pollvotr"},
     "about.heading": {"text": "A Pollvotr névjegy"},
-    "about.description": {"text": "Szerveroldali Go és HTMX alkalmazás-alap."},
+    "about.description": {"text": "A Pollvotr egy kis webalkalmazás linkkel megosztott szavazásokhoz: választásos szavazásokhoz, ahol egy vagy több lehetőséget lehet választani, és időpont-szavazásokhoz, amelyekkel megtalálható a mindenkinek megfelelő nap. Vendégként fiók nélkül is részt lehet venni."},
     "about.icons_heading": {"text": "Ikonok"},
     "about.icons_credit": {"text": "A témaikonok a Tailwind Labs Heroicons készletét használják, MIT licenc alatt. Copyright (c) Tailwind Labs, Inc."},
     "about.license_summary": {"text": "Heroicons MIT licenc"}

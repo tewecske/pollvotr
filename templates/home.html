@@ -3,7 +3,34 @@
 {{end}}
 
 {{define "home-content"}}
-  <p class="mt-4 max-w-2xl text-base-content/70">A server-rendered Go and HTMX application foundation.</p>
+  {{if .GuestBanner}}
+    <div data-guest-banner class="alert alert-info mt-4 max-w-2xl" role="status">{{.Labels.home_guest_banner}}</div>
+  {{end}}
+  <p class="mt-4 max-w-2xl text-lg text-base-content/70">{{.Description}}</p>
+  <p class="mt-2 max-w-2xl">{{.Labels.home_intro}}</p>
+  {{if not .Account}}
+    <div class="mt-6 flex flex-wrap items-center gap-3">
+      <form method="post" action="{{.FormAction}}">
+        <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+        <button class="btn btn-primary" type="submit" data-testid="home-create-poll">{{.Labels.home_create}}</button>
+      </form>
+      <a class="btn btn-ghost" href="{{.SignInURL}}">{{.Labels.home_sign_in}}</a>
+    </div>
+  {{end}}
+  <div class="mt-8 grid gap-4 sm:grid-cols-2 max-w-3xl">
+    <section class="card card-border bg-base-100 shadow-sm" aria-labelledby="home-choice-heading">
+      <div class="card-body"><h2 id="home-choice-heading" class="card-title">{{.Labels.home_choice_heading}}</h2><p>{{.Labels.home_choice_text}}</p></div>
+    </section>
+    <section class="card card-border bg-base-100 shadow-sm" aria-labelledby="home-date-heading">
+      <div class="card-body"><h2 id="home-date-heading" class="card-title">{{.Labels.home_date_heading}}</h2><p>{{.Labels.home_date_text}}</p></div>
+    </section>
+    <section class="card card-border bg-base-100 shadow-sm" aria-labelledby="home-link-heading">
+      <div class="card-body"><h2 id="home-link-heading" class="card-title">{{.Labels.home_link_heading}}</h2><p>{{.Labels.home_link_text}}</p></div>
+    </section>
+    <section class="card card-border bg-base-100 shadow-sm" aria-labelledby="home-guest-heading">
+      <div class="card-body"><h2 id="home-guest-heading" class="card-title">{{.Labels.home_guest_heading}}</h2><p>{{.Labels.home_guest_text}}</p></div>
+    </section>
+  </div>
 {{end}}
 
 {{define "home-fragment"}}

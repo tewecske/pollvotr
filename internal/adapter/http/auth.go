@@ -48,15 +48,22 @@ func (h *authHandler) home(writer http.ResponseWriter, request *http.Request) {
 		h.redirectLocalized(writer, request, language, "/sign-in")
 		return
 	}
+	labels, err := homeLabels(h.renderer, language)
+	if err != nil {
+		h.renderError(writer, request, http.StatusInternalServerError)
+		return
+	}
 	page := PageData{
 		Language:         string(language),
-		Title:            "Pollvotr",
-		Heading:          "Your home",
+		Title:            labels["home_title"],
+		Heading:          labels["home_heading"],
+		Description:      labels["home_description"],
 		Kind:             "home",
 		Template:         "home",
 		FragmentTemplate: "home-fragment",
 		CSRFToken:        csrfToken(request),
-		Labels:           h.formLabels(language),
+		GuestBanner:      user.IsGuest,
+		Labels:           labels,
 		Account: &AccountMenu{
 			Label:       accountLabel(user),
 			SettingsURL: h.path(language, "/account/settings"),

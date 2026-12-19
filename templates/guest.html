@@ -12,17 +12,7 @@
         <div class="card-body"><h2 class="card-title">Saved guest state</h2><p>Your state is connected to this account.</p></div>
       </section>
     {{end}}
-    {{if eq .Kind "guest-write"}}
-      <section class="card card-border bg-base-100 shadow-sm">
-        <div class="card-body">
-          <p>Save a first item without creating an account.</p>
-          <form method="post" action="{{.FormAction}}" hx-post="{{.FormAction}}" hx-target="#page-content" hx-swap="outerHTML" hx-disabled-elt="this" hx-indicator=".htmx-indicator">
-            <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
-            <button class="btn btn-primary" type="submit" name="action" value="write">{{.Labels.save}}</button>
-          </form>
-        </div>
-      </section>
-    {{else if eq .Kind "guest-transfer"}}
+    {{if eq .Kind "guest-transfer"}}
       <section class="card card-border bg-base-100 shadow-sm">
         <div class="card-body">
           <h2 class="card-title">Transfer this guest account</h2>

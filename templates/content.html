@@ -5,8 +5,6 @@
     {{template "about-content" .}}
   {{else if eq .Kind "sign-in"}}
     {{template "auth-content" .}}
-  {{else if eq .Kind "guest-write"}}
-    {{template "guest-content" .}}
   {{else if eq .Kind "guest-transfer"}}
     {{template "guest-content" .}}
   {{else if eq .Kind "guest-upgrade"}}

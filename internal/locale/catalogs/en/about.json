@@ -2,7 +2,7 @@
   "messages": {
     "about.title": {"text": "About | Pollvotr"},
     "about.heading": {"text": "About Pollvotr"},
-    "about.description": {"text": "A server-rendered Go and HTMX application foundation."},
+    "about.description": {"text": "Pollvotr is a small web app for polls shared by link: choice polls where people pick one or several options, and date polls for finding a day that suits everyone. Guests can take part without an account."},
     "about.icons_heading": {"text": "Icons"},
     "about.icons_credit": {"text": "Theme icons use Heroicons by Tailwind Labs, licensed under the MIT License. Copyright (c) Tailwind Labs, Inc."},
     "about.license_summary": {"text": "Heroicons MIT License"}

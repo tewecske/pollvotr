@@ -146,24 +146,24 @@ func TestAuthenticatedHomeRedirectsAnonymousVisitor(t *testing.T) {
 	}
 }
 
-func TestGuestWriteCreatesAccountOnlyOnPost(t *testing.T) {
+func TestGuestStartCreatesAccountOnlyOnPost(t *testing.T) {
 	dependencies := newHTTPTestDependencies(t)
 	guest := service.User{ID: 73, IsGuest: true, Username: stringPointer("guest-73"), Theme: "light"}
 	creator := &httpGuestCreatorStub{result: service.GuestSessionResult{User: guest, Session: service.Session{ID: "guest-session"}}}
 	dependencies.GuestCreator = creator
 	handler := NewRouterWithServices(dependencies)
 	view := httptest.NewRecorder()
-	handler.ServeHTTP(view, httptest.NewRequest(http.MethodGet, "/en/guest/write", nil))
-	if view.Code != http.StatusOK || strings.Contains(view.Body.String(), "data-guest-banner") {
-		t.Fatalf("guest page view created or displayed guest account: %d %s", view.Code, view.Body.String())
+	handler.ServeHTTP(view, httptest.NewRequest(http.MethodGet, "/en/guest/start", nil))
+	if view.Code == http.StatusOK || strings.Contains(view.Body.String(), "data-guest-banner") || creator.lastTheme != "" {
+		t.Fatalf("guest start view created or displayed guest account: %d %s", view.Code, view.Body.String())
 	}
 	csrf := csrfCookie(t, handler)
-	response := csrfRequest(t, handler, http.MethodPost, "/en/guest/write", url.Values{"_csrf": {csrf.Value}, "action": {"write"}}, csrf)
-	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "data-guest-banner") || !strings.Contains(response.Body.String(), "data-guest-owned-state") {
-		t.Fatalf("guest write response = %d %s", response.Code, response.Body.String())
+	response := csrfRequest(t, handler, http.MethodPost, "/en/guest/start", url.Values{"_csrf": {csrf.Value}}, csrf)
+	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/en/home" {
+		t.Fatalf("guest start response = %d %q %s", response.Code, response.Header().Get("Location"), response.Body.String())
 	}
 	if strings.Contains(response.Body.String(), "guest-session") {
-		t.Fatal("guest write response rendered session credential")
+		t.Fatal("guest start response rendered session credential")
 	}
 	if creator.lastTheme == "" {
 		t.Fatal("guest creation without a theme did not fall back to a supported theme")

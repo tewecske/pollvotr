@@ -38,7 +38,7 @@ func TestAreaRoutesRegistered(t *testing.T) {
 		{http.MethodGet, "/sign-in"},
 		{http.MethodGet, "/oauth/sso/callback"},
 		{http.MethodPost, "/guest/upgrade"},
-		{http.MethodPost, "/guest/write"},
+		{http.MethodPost, "/guest/start"},
 		{http.MethodGet, "/guest/transfer"},
 		{http.MethodGet, "/account/settings"},
 		{http.MethodPost, "/account/theme"},

@@ -113,12 +113,13 @@ export interface Guest {
   page: Page;
 }
 
-/** Becomes a guest in a fresh context by saving on the guest write page. */
+/** Becomes a guest in a fresh context from the home page. */
 export async function becomeGuest(browser: Browser): Promise<Guest> {
   const context = await browser.newContext();
   const page = await context.newPage();
-  await page.goto(`${appURL}/en/guest/write`);
-  await page.getByRole("button", { name: /save/i }).first().click();
+  await page.goto(`${appURL}/en/`);
+  await page.getByTestId("home-create-poll").click();
+  await page.waitForURL(`${appURL}/en/home`);
   await expect(page.locator("[data-guest-banner]")).toBeVisible();
   return { context, page };
 }
