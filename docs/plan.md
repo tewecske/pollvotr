@@ -68,5 +68,7 @@ or for a yes to start it, before the first issue needs it.
 | --- | --- |
 | 1 | merged as #8 on 2026-12-19 |
 | 2 | merged as #9 on 2026-12-19 |
-| 3, 4 | in progress |
-| 5 to 7 | not started |
+| 3 | merged as #10 on 2026-12-19 |
+| 4 | merged as #11 on 2026-12-19 |
+| 5 | in progress |
+| 6, 7 | not started |
