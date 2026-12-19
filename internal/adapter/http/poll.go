@@ -23,9 +23,15 @@ type PollFormView struct {
 	Options    []PollFormOption
 	Multiple   bool
 	MaxChoices string
-	// Version and BackURL are set on the settings form.
+	// Version and BackURL are set on the settings, edit, and delete forms.
 	Version string
 	BackURL string
+	// PollTitle names the poll on the delete confirmation.
+	PollTitle string
+	// ConfirmRemoval asks the edit form for the creator's confirmation of the
+	// removals in ConfirmMessage.
+	ConfirmRemoval bool
+	ConfirmMessage string
 
 	// Date poll form: Kind is "date" for it, and "choice" otherwise.
 	Kind       string
@@ -39,6 +45,7 @@ type PollFormView struct {
 
 // PollFormSlot is one slot row of the date poll form.
 type PollFormSlot struct {
+	ID     int64
 	Number int
 	Date   string
 	Start  string
@@ -47,6 +54,7 @@ type PollFormSlot struct {
 
 // PollFormOption is one option input.
 type PollFormOption struct {
+	ID     int64
 	Number int
 	Value  string
 }
@@ -218,13 +226,23 @@ func (h *pollHandler) create(writer http.ResponseWriter, request *http.Request) 
 			message, field = "polls.error.settings", "poll-results"
 		case errors.Is(err, service.ErrInvalidPollDeadline):
 			message, field = "polls.error.deadline", "poll-deadline"
+		case errors.Is(err, service.ErrRateLimited):
+			message, status = "polls.error.rate_limited", http.StatusTooManyRequests
+			var limited service.RateLimitError
+			if errors.As(err, &limited) {
+				writer.Header().Set("Retry-After", strconv.Itoa(int(limited.RetryAfter.Seconds())+1))
+			}
 		default:
 			status = http.StatusInternalServerError
 		}
+		var alerts []Alert
 		if field != "" {
 			form.Errors = []FieldError{{Field: field, Message: h.auth.translate(language, message)}}
 		}
-		h.renderForm(writer, request, language, user, form, options, status, nil, multiple, maxText)
+		if status == http.StatusTooManyRequests {
+			alerts = []Alert{{Level: "error", Message: h.auth.translate(language, message)}}
+		}
+		h.renderForm(writer, request, language, user, form, options, status, alerts, multiple, maxText)
 		return
 	}
 	redirectLocalized(writer, request, language, "/p/"+poll.Slug)

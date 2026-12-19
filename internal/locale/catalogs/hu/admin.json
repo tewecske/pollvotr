@@ -206,6 +206,19 @@
     "admin.system.maintenance.run_confirm": {"text": "Futtatja az összes ütemezett takarítási feladatot most?"},
     "admin.system.maintenance.ran": {"text": "A takarítási feladatok befejeződtek."},
     "admin.system.maintenance.partial": {"text": "A takarítás egy vagy több feladathibával fejeződött be."},
-    "admin.error.generic": {"text": "Az adminisztrátori művelet nem sikerült."}
+    "admin.error.generic": {"text": "Az adminisztrátori művelet nem sikerült."},
+    "admin.nav.polls": {"text": "Szavazások"},
+    "admin.polls.title": {"text": "Szavazások | Adminisztráció"},
+    "admin.polls.heading": {"text": "Szavazások"},
+    "admin.polls.description": {"text": "Minden szavazás a létrehozójával és a szavazatokkal. A törlés a szavazatokat is eltávolítja, és bekerül a naplóba."},
+    "admin.polls.col_title": {"text": "Szavazás"},
+    "admin.polls.col_creator": {"text": "Létrehozó"},
+    "admin.polls.col_created": {"text": "Létrehozva"},
+    "admin.polls.col_votes": {"text": "Szavazatok"},
+    "admin.polls.guest": {"text": "Vendég"},
+    "admin.polls.delete": {"text": "Törlés"},
+    "admin.polls.delete_confirm": {"text": "Törli a szavazást és a szavazatait?"},
+    "admin.polls.deleted": {"text": "A szavazás törlődött."},
+    "admin.polls.empty": {"text": "Nincs szavazás."}
   }
 }

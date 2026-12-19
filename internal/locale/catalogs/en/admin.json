@@ -206,6 +206,19 @@
     "admin.system.maintenance.run_confirm": {"text": "Run every scheduled cleanup job now?"},
     "admin.system.maintenance.ran": {"text": "Cleanup jobs completed."},
     "admin.system.maintenance.partial": {"text": "Cleanup finished with one or more job failures."},
-    "admin.error.generic": {"text": "The administrator action could not be completed."}
+    "admin.error.generic": {"text": "The administrator action could not be completed."},
+    "admin.nav.polls": {"text": "Polls"},
+    "admin.polls.title": {"text": "Polls | Administration"},
+    "admin.polls.heading": {"text": "Polls"},
+    "admin.polls.description": {"text": "Every poll with its creator and votes. Deleting a poll removes its votes and is recorded in the audit log."},
+    "admin.polls.col_title": {"text": "Poll"},
+    "admin.polls.col_creator": {"text": "Creator"},
+    "admin.polls.col_created": {"text": "Created"},
+    "admin.polls.col_votes": {"text": "Votes"},
+    "admin.polls.guest": {"text": "Guest"},
+    "admin.polls.delete": {"text": "Delete"},
+    "admin.polls.delete_confirm": {"text": "Delete this poll and its votes?"},
+    "admin.polls.deleted": {"text": "The poll was deleted."},
+    "admin.polls.empty": {"text": "There are no polls."}
   }
 }

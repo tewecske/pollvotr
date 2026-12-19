@@ -70,5 +70,5 @@ or for a yes to start it, before the first issue needs it.
 | 2 | merged as #9 on 2026-12-19 |
 | 3 | merged as #10 on 2026-12-19 |
 | 4 | merged as #11 on 2026-12-19 |
-| 5 | in progress |
+| 5 | PR open (edit and delete polls, admin poll list, creation rate limit) |
 | 6, 7 | not started |

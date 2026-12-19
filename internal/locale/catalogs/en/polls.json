@@ -260,6 +260,66 @@
     },
     "polls.error.time_zone": {
       "text": "Enter a valid time zone name such as Europe/Budapest."
+    },
+    "polls.manage.edit": {
+      "text": "Edit options"
+    },
+    "polls.manage.delete": {
+      "text": "Delete the poll"
+    },
+    "polls.edit.title": {
+      "text": "Edit the poll | Pollvotr"
+    },
+    "polls.edit.heading": {
+      "text": "Edit the poll"
+    },
+    "polls.edit.options_help": {
+      "text": "Change the texts, add options in the empty fields, or clear a text to remove its option. Removing an option deletes its votes. Keep 2 to 30 options."
+    },
+    "polls.edit.slots_help": {
+      "text": "Change, add, or clear slots (a cleared slot is removed with its answers). Keep 1 to 30 slots. The time zone cannot change."
+    },
+    "polls.edit.max_help": {
+      "text": "Changing to single select is refused while a vote has more than one option. The maximum applies to new votes."
+    },
+    "polls.edit.confirm_heading": {
+      "text": "Confirm removal"
+    },
+    "polls.edit.confirm_removal": {
+      "text": "Removing these options deletes their votes: {list}. Tick this box to remove them anyway."
+    },
+    "polls.edit.votes_one": {
+      "text": "{label} ({count} vote)"
+    },
+    "polls.edit.votes_many": {
+      "text": "{label} ({count} votes)"
+    },
+    "polls.edit.submit": {
+      "text": "Save changes"
+    },
+    "polls.error.removal_confirm": {
+      "text": "Some options you removed have votes. Confirm the removal below, then save again."
+    },
+    "polls.error.multi_votes": {
+      "text": "A voter chose several options, so the poll cannot become single select."
+    },
+    "polls.error.rate_limited": {
+      "text": "You created too many polls recently. Try again later."
+    },
+    "polls.delete.title": {
+      "text": "Delete the poll | Pollvotr"
+    },
+    "polls.delete.heading": {
+      "text": "Delete the poll"
+    },
+    "polls.delete.warning": {
+      "text": "Deleting the poll removes it with all its votes. This cannot be undone."
+    },
+    "polls.delete.submit": {
+      "text": "Delete the poll"
+    },
+    "polls.delete.cancel": {
+      "text": "Keep the poll"
     }
   }
 }

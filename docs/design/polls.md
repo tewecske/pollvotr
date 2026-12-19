@@ -114,9 +114,20 @@ Set when creating a poll and changeable later:
   poll's type is not possible.
 - Switching single to multiple select keeps the votes; switching multiple to
   single select is refused once a vote has more than one option.
+- Date polls follow the same rules for slots: a slot row keeps its answers
+  when its date or time changes, a cleared row removes the slot (with a
+  confirmation when it has answers), and the time zone cannot change. A voter
+  has no answer for a slot added later, which counts as no.
+- A vote left without answers after a removal is deleted, so its voter can vote
+  again. A lowered or new maximum applies to new votes only.
+- Routes: `GET/POST /p/{slug}/edit` (with the poll's `version`),
+  `GET/POST /p/{slug}/delete` (a confirmation page), both creator-only. The
+  edit form lists the options with hidden IDs; a removal that has votes
+  re-renders the form with a confirmation checkbox that names the votes.
 - The creator deletes a poll with its votes.
 - Administrators see all polls (title, creator, created, votes) and can delete
-  one; every deletion is audited.
+  one (`/admin/polls`, `POST /admin/polls/{slug}/delete`); every deletion is
+  audited as `admin.poll.deleted`.
 
 ### Retention
 
@@ -144,7 +155,7 @@ Set when creating a poll and changeable later:
   stuffed. The guest rate limit per client address is the only control; the
   poll page does not claim more. Polls needing trusted results should use
   signed-in accounts, which the "signed-in accounts only" option enforces.
-- Poll creation is rate limited per account (for example 30 per hour).
+- Poll creation is rate limited per account: 30 per hour (`poll.create`).
 - Titles, descriptions, options, and names are user input rendered with
   `html/template`; no Markdown or HTML.
 

@@ -307,7 +307,9 @@ func (s *VoteService) dateResults(ctx context.Context, view PollView) (PollView,
 	for i, option := range view.Options {
 		counted := tally.Options[option.ID]
 		view.Slots[i] = SlotResult{
-			Option: option, Yes: counted.Yes, Maybe: counted.Maybe, No: counted.No,
+			Option: option, Yes: counted.Yes, Maybe: counted.Maybe,
+			// A voter has no answer for a slot added after their vote: that is no.
+			No:   tally.Voters - counted.Yes - counted.Maybe,
 			Best: i == best, Mine: view.MyAnswers[option.ID],
 		}
 	}

@@ -79,6 +79,7 @@ func main() {
 		LocaleSettings:      applicationGraph.LocaleSettings,
 		ThemeUpdater:        applicationGraph.Theme,
 		Polls:               applicationGraph.Polls,
+		AdminPolls:          applicationGraph.AdminPolls,
 		Votes:               applicationGraph.Votes,
 		Groups:              applicationGraph.Group,
 		GroupInvites:        applicationGraph.Group,

@@ -65,7 +65,10 @@ func newRouterWithServices(recoveryLogger *slog.Logger, requestLogger middleware
 	pollHandler := newPollHandler(renderer, auth, dependencies)
 	registerPollRoutes(mux, pollHandler)
 	registerPollOptionRoutes(mux, pollHandler)
-	registerAdminRoutes(mux, newAdminHandler(renderer, dependencies))
+	registerPollManageRoutes(mux, pollHandler)
+	adminHandler := newAdminHandler(renderer, dependencies)
+	registerAdminRoutes(mux, adminHandler)
+	registerAdminPollRoutes(mux, adminHandler)
 
 	shared := []middleware.Middleware{
 		middleware.WithRequestID(nil),
