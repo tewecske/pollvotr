@@ -74,6 +74,15 @@
     },
     "votes.error.generic": {
       "text": "A szavazatot nem sikerült elmenteni. Próbáld újra."
+    },
+    "votes.sign_in": {
+      "text": "Bejelentkezés a szavazáshoz"
+    },
+    "votes.sign_in_help": {
+      "text": "Ebben a szavazásban csak bejelentkezett fiókok szavazhatnak. Ha vendégfiókot használsz, annak adatai bejelentkezéskor megmaradnak."
+    },
+    "votes.error.sign_in": {
+      "text": "Jelentkezz be, hogy szavazhass ebben a szavazásban."
     }
   }
 }

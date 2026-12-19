@@ -76,7 +76,7 @@
       "text": "Csak több válasznál: 2-től a lehetőségek számáig. Hagyd üresen, ha nincs korlát."
     },
     "polls.form.names_note": {
-      "text": "A szavazók neve megjelenik a választásaik mellett."
+      "text": "A névtelen szavazás mindenki elől elrejti a neveket, téged is beleértve szervezőként. A szavazat továbbra is a fiókhoz tartozik, így egy fiók egyszer szavazhat és módosíthat; a névtelen azt jelenti, hogy nem látható, nem azt, hogy az üzemeltető sem tudhatja."
     },
     "polls.form.submit": {
       "text": "Szavazás létrehozása"
@@ -113,6 +113,111 @@
     },
     "polls.poll.creator_note": {
       "text": "Te hoztad létre ezt a szavazást, ezért az eredményt mindig látod."
+    },
+    "polls.form.results": {
+      "text": "Eredmények láthatósága"
+    },
+    "polls.form.results_always": {
+      "text": "Mindig, a hivatkozással rendelkező mindenkinek"
+    },
+    "polls.form.results_after_vote": {
+      "text": "Miután a látogató szavazott"
+    },
+    "polls.form.results_after_close": {
+      "text": "A szavazás lezárása után"
+    },
+    "polls.form.results_help": {
+      "text": "Te, a szervező, mindig látod az eredményeket."
+    },
+    "polls.form.names": {
+      "text": "Szavazók nevei"
+    },
+    "polls.form.names_shown": {
+      "text": "Láthatók a választásuk mellett"
+    },
+    "polls.form.names_anonymous": {
+      "text": "Névtelen: a nevek nem láthatók"
+    },
+    "polls.form.change": {
+      "text": "Szavazat módosítása"
+    },
+    "polls.form.change_allowed": {
+      "text": "A szavazás lezárásáig engedélyezett"
+    },
+    "polls.form.change_locked": {
+      "text": "Nem engedélyezett"
+    },
+    "polls.form.who": {
+      "text": "Ki szavazhat"
+    },
+    "polls.form.who_anyone": {
+      "text": "Bárki a hivatkozással (vendégek is)"
+    },
+    "polls.form.who_signed_in": {
+      "text": "Csak bejelentkezett fiókok"
+    },
+    "polls.form.who_help": {
+      "text": "A vendégek és a látogatók a Bejelentkezés a szavazáshoz gombot látják. Akik vendégként már szavaztak, megtartják a szavazatukat."
+    },
+    "polls.form.deadline": {
+      "text": "Határidő (UTC, nem kötelező)"
+    },
+    "polls.form.deadline_help": {
+      "text": "A szavazás ekkor zárul, UTC szerint. Hagyd üresen, ha nincs határidő."
+    },
+    "polls.error.settings": {
+      "text": "Válaszd ki, mikor láthatók az eredmények."
+    },
+    "polls.error.deadline": {
+      "text": "Adj meg jövőbeli határidőt, vagy hagyd üresen."
+    },
+    "polls.error.conflict": {
+      "text": "A szavazás közben megváltozott. Töltsd újra az oldalt, és próbáld újra."
+    },
+    "polls.error.not_closed": {
+      "text": "Ez a szavazás nincs lezárva."
+    },
+    "polls.error.reopen_deadline": {
+      "text": "A határidő lejárt. Adj meg új határidőt, vagy hagyd üresen, ha nem kell."
+    },
+    "polls.settings.title": {
+      "text": "Szavazás beállításai | Pollvotr"
+    },
+    "polls.settings.heading": {
+      "text": "Szavazás beállításai"
+    },
+    "polls.settings.submit": {
+      "text": "Beállítások mentése"
+    },
+    "polls.settings.back": {
+      "text": "Vissza a szavazáshoz"
+    },
+    "polls.poll.deadline": {
+      "text": "Határidő:"
+    },
+    "polls.poll.signed_in_only": {
+      "text": "Ebben a szavazásban csak bejelentkezett fiókok szavazhatnak."
+    },
+    "polls.poll.anonymous": {
+      "text": "Ez a szavazás névtelen: a szavazók nevét senki sem látja."
+    },
+    "polls.manage.heading": {
+      "text": "Szavazás kezelése"
+    },
+    "polls.manage.settings": {
+      "text": "Beállítások"
+    },
+    "polls.manage.close": {
+      "text": "Szavazás lezárása"
+    },
+    "polls.manage.reopen": {
+      "text": "Szavazás újranyitása"
+    },
+    "polls.manage.reopen_deadline": {
+      "text": "Új határidő (UTC, nem kötelező)"
+    },
+    "polls.manage.reopen_help": {
+      "text": "A határidő lejárt: adj meg újat, vagy hagyd üresen, ha határidő nélkül nyitod újra."
     }
   }
 }

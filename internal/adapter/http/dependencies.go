@@ -73,6 +73,10 @@ type Dependencies struct {
 type PollUseCases interface {
 	Create(context.Context, int64, service.PollInput) (service.Poll, error)
 	Mine(context.Context, int64) (service.MyPolls, error)
+	Settings(ctx context.Context, userID int64, slug string) (service.Poll, error)
+	UpdateSettings(ctx context.Context, userID int64, slug string, settings service.PollSettings, expectedVersion int64) (service.Poll, error)
+	Close(ctx context.Context, userID int64, slug string) error
+	Reopen(ctx context.Context, userID int64, slug string, input service.ReopenInput) error
 }
 
 // VoteUseCases builds poll pages and records votes.

@@ -259,3 +259,51 @@ func TestDeletingAccountRemovesItsPollsAndVotes(t *testing.T) {
 		t.Fatalf("rows left after creator deleted = %d, %v", answers, err)
 	}
 }
+
+func TestPollRepositoryUpdatePollSettings(t *testing.T) {
+	ctx := context.Background()
+	harness := migratedHarness(t)
+	polls, err := NewPollRepository(harness.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	creator := insertIntegrationUser(t, harness, "options-creator@example.test")
+	poll, _, err := polls.CreatePoll(ctx, newTestPoll("8XK2M9QRT4VW8B3N", creator), testOptions("A", "B"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline, closedAt, warned := int64(5_000), int64(6_000), int64(7_000)
+	poll.Results, poll.Anonymous, poll.VoteChange, poll.SignedInOnly = service.PollResultsAfterClose, true, false, true
+	poll.Deadline, poll.ClosedAt, poll.RetentionWarned = &deadline, &closedAt, &warned
+	poll.LastActivityAt, poll.UpdatedAt = 200, 201
+	updated, err := polls.UpdatePollSettings(ctx, poll, poll.Version)
+	if err != nil || updated.Version != poll.Version+1 || updated.Results != service.PollResultsAfterClose || !updated.Anonymous || updated.VoteChange || !updated.SignedInOnly ||
+		updated.Deadline == nil || *updated.Deadline != deadline || updated.ClosedAt == nil || *updated.ClosedAt != closedAt || updated.RetentionWarned == nil || updated.LastActivityAt != 200 {
+		t.Fatalf("UpdatePollSettings() = %+v, %v", updated, err)
+	}
+	found, _, err := polls.FindPollBySlug(ctx, poll.Slug)
+	if err != nil || found.Version != updated.Version || found.Results != service.PollResultsAfterClose {
+		t.Fatalf("stored poll = %+v, %v", found, err)
+	}
+
+	// Reopening clears closed_at, the deadline, and the warning.
+	updated.ClosedAt, updated.Deadline, updated.RetentionWarned = nil, nil, nil
+	reopened, err := polls.UpdatePollSettings(ctx, updated, updated.Version)
+	if err != nil || reopened.ClosedAt != nil || reopened.Deadline != nil || reopened.RetentionWarned != nil {
+		t.Fatalf("reopened = %+v, %v", reopened, err)
+	}
+
+	// A stale revision is a conflict; a deleted poll is not-found.
+	if _, err := polls.UpdatePollSettings(ctx, updated, updated.Version); !errors.Is(err, service.ErrOptimisticLockConflict) {
+		t.Fatalf("stale update error = %v, want a conflict", err)
+	}
+	if _, err := polls.UpdatePollSettings(ctx, reopened, reopened.Version); err != nil {
+		t.Fatalf("valid update error = %v", err)
+	}
+	if _, err := harness.DB.ExecContext(ctx, "DELETE FROM polls WHERE id = $1", poll.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := polls.UpdatePollSettings(ctx, reopened, 99); !errors.Is(err, service.ErrRecordNotFound) {
+		t.Fatalf("deleted poll error = %v, want not found", err)
+	}
+}

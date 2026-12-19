@@ -47,8 +47,79 @@
       <input id="poll-max-choices" class="input w-40" type="number" name="max_choices" min="2" max="30" value="{{.MaxChoices}}" aria-describedby="poll-max-help">
       <p id="poll-max-help" class="label">{{$.Labels.polls_form_max_help}}</p>
     </fieldset>
-    <p class="text-sm text-base-content/70">{{$.Labels.polls_form_names_note}}</p>
+    {{template "poll-settings-fields" $}}
     <div><button class="btn btn-primary" type="submit" data-testid="poll-submit">{{$.Labels.polls_form_submit}}</button></div>
+  </form>
+  {{end}}
+{{end}}
+
+{{define "poll-settings-fields"}}
+  {{$results := .Form.Value "results"}}
+  {{$names := .Form.Value "names"}}
+  {{$change := .Form.Value "change"}}
+  {{$who := .Form.Value "who"}}
+  <fieldset class="fieldset">
+    <label class="fieldset-legend" for="poll-results">{{.Labels.polls_form_results}}</label>
+    <select id="poll-results" class="select w-full" name="results"{{with .Form.Error "poll-results"}} aria-invalid="true"{{end}}>
+      <option value="always"{{if eq $results "always"}} selected{{end}}>{{.Labels.polls_form_results_always}}</option>
+      <option value="after_vote"{{if or (eq $results "") (eq $results "after_vote")}} selected{{end}}>{{.Labels.polls_form_results_after_vote}}</option>
+      <option value="after_close"{{if eq $results "after_close"}} selected{{end}}>{{.Labels.polls_form_results_after_close}}</option>
+    </select>
+    <p class="label">{{.Labels.polls_form_results_help}}</p>
+  </fieldset>
+  <fieldset class="fieldset" aria-describedby="poll-names-help">
+    <legend class="fieldset-legend">{{.Labels.polls_form_names}}</legend>
+    <label class="label cursor-pointer justify-start gap-3">
+      <input type="radio" class="radio" name="names" value="shown"{{if ne $names "anonymous"}} checked{{end}}>
+      <span>{{.Labels.polls_form_names_shown}}</span>
+    </label>
+    <label class="label cursor-pointer justify-start gap-3">
+      <input type="radio" class="radio" name="names" value="anonymous"{{if eq $names "anonymous"}} checked{{end}}>
+      <span>{{.Labels.polls_form_names_anonymous}}</span>
+    </label>
+    <p id="poll-names-help" class="label whitespace-normal">{{.Labels.polls_form_names_note}}</p>
+  </fieldset>
+  <fieldset class="fieldset">
+    <legend class="fieldset-legend">{{.Labels.polls_form_change}}</legend>
+    <label class="label cursor-pointer justify-start gap-3">
+      <input type="radio" class="radio" name="change" value="allowed"{{if ne $change "locked"}} checked{{end}}>
+      <span>{{.Labels.polls_form_change_allowed}}</span>
+    </label>
+    <label class="label cursor-pointer justify-start gap-3">
+      <input type="radio" class="radio" name="change" value="locked"{{if eq $change "locked"}} checked{{end}}>
+      <span>{{.Labels.polls_form_change_locked}}</span>
+    </label>
+  </fieldset>
+  <fieldset class="fieldset" aria-describedby="poll-who-help">
+    <legend class="fieldset-legend">{{.Labels.polls_form_who}}</legend>
+    <label class="label cursor-pointer justify-start gap-3">
+      <input type="radio" class="radio" name="who" value="anyone"{{if ne $who "signed_in"}} checked{{end}}>
+      <span>{{.Labels.polls_form_who_anyone}}</span>
+    </label>
+    <label class="label cursor-pointer justify-start gap-3">
+      <input type="radio" class="radio" name="who" value="signed_in"{{if eq $who "signed_in"}} checked{{end}}>
+      <span>{{.Labels.polls_form_who_signed_in}}</span>
+    </label>
+    <p id="poll-who-help" class="label whitespace-normal">{{.Labels.polls_form_who_help}}</p>
+  </fieldset>
+  <fieldset class="fieldset">
+    <label class="fieldset-legend" for="poll-deadline">{{.Labels.polls_form_deadline}}</label>
+    <input id="poll-deadline" class="input w-64" type="datetime-local" name="deadline" value="{{.Form.Value "deadline"}}" aria-describedby="poll-deadline-help"{{with .Form.Error "poll-deadline"}} aria-invalid="true"{{end}}>
+    <p id="poll-deadline-help" class="label whitespace-normal">{{.Labels.polls_form_deadline_help}}</p>
+    {{with .Form.Error "poll-deadline"}}<p class="text-sm text-error" role="alert">{{.}}</p>{{end}}
+  </fieldset>
+{{end}}
+
+{{define "poll-settings-content"}}
+  {{with .PollForm}}
+  <form class="mt-6 grid max-w-3xl gap-6" method="post" action="{{.Action}}" data-testid="poll-settings-form">
+    <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+    <input type="hidden" name="version" value="{{.Version}}">
+    {{template "poll-settings-fields" $}}
+    <div class="flex gap-2">
+      <button class="btn btn-primary" type="submit" data-testid="poll-settings-submit">{{$.Labels.polls_settings_submit}}</button>
+      <a class="btn" href="{{.BackURL}}">{{$.Labels.polls_settings_back}}</a>
+    </div>
   </form>
   {{end}}
 {{end}}
@@ -104,7 +175,52 @@
     </div>
   </section>
   {{if .View.IsCreator}}<p class="mt-4 text-sm text-base-content/70">{{$.Labels.polls_poll_creator_note}}</p>{{end}}
-  {{if .View.Closed}}<div class="alert alert-info mt-6 max-w-3xl" role="status">{{$.Labels.polls_poll_closed}}</div>{{end}}
+  {{if .Deadline}}<p class="mt-2 text-sm" data-testid="poll-deadline">{{$.Labels.polls_poll_deadline}} {{.Deadline}}</p>{{end}}
+  {{if .View.Closed}}<div class="alert alert-info mt-6 max-w-3xl" role="status" data-testid="poll-closed">{{$.Labels.polls_poll_closed}}</div>{{end}}
+  {{if .View.Poll.SignedInOnly}}<p class="mt-2 text-sm" data-testid="poll-signed-in-only">{{$.Labels.polls_poll_signed_in_only}}</p>{{end}}
+  {{if .View.Poll.Anonymous}}<p class="mt-2 text-sm" data-testid="poll-anonymous">{{$.Labels.polls_poll_anonymous}}</p>{{end}}
+
+  {{if .View.IsCreator}}
+  <section class="card card-border bg-base-100 shadow-sm mt-6 max-w-3xl" aria-labelledby="poll-manage-heading">
+    <div class="card-body">
+      <h2 id="poll-manage-heading" class="card-title">{{$.Labels.polls_manage_heading}}</h2>
+      <div class="flex flex-wrap items-end gap-4">
+        <a class="btn" href="{{.SettingsURL}}" data-testid="poll-settings-link">{{$.Labels.polls_manage_settings}}</a>
+        {{if .View.Closed}}
+        <form class="flex flex-wrap items-end gap-2" method="post" action="{{.ReopenURL}}" data-testid="poll-reopen-form">
+          <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+          {{if .DeadlinePassed}}
+          <fieldset class="fieldset">
+            <label class="fieldset-legend" for="poll-reopen-deadline">{{$.Labels.polls_manage_reopen_deadline}}</label>
+            <input id="poll-reopen-deadline" class="input w-64" type="datetime-local" name="deadline">
+          </fieldset>
+          {{end}}
+          <button class="btn btn-primary" type="submit" data-testid="poll-reopen">{{$.Labels.polls_manage_reopen}}</button>
+        </form>
+        {{if .DeadlinePassed}}<p class="label whitespace-normal">{{$.Labels.polls_manage_reopen_help}}</p>{{end}}
+        {{else}}
+        <form method="post" action="{{.CloseURL}}">
+          <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+          <button class="btn btn-warning" type="submit" data-testid="poll-close">{{$.Labels.polls_manage_close}}</button>
+        </form>
+        {{end}}
+      </div>
+    </div>
+  </section>
+  {{end}}
+
+  {{if and .View.NeedsSignIn (not .View.Closed)}}
+  <section class="card card-border bg-base-100 shadow-sm mt-6 max-w-3xl" aria-labelledby="signin-heading">
+    <div class="card-body">
+      <h2 id="signin-heading" class="card-title">{{$.Labels.votes_form_heading}}</h2>
+      <p>{{$.Labels.votes_sign_in_help}}</p>
+      <form method="post" action="{{.SignInURL}}">
+        <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+        <button class="btn btn-primary" type="submit" data-testid="vote-sign-in">{{$.Labels.votes_sign_in}}</button>
+      </form>
+    </div>
+  </section>
+  {{end}}
 
   {{if .View.CanVote}}
   <section class="card card-border bg-base-100 shadow-sm mt-6 max-w-3xl" aria-labelledby="vote-heading">

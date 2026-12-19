@@ -74,6 +74,15 @@
     },
     "votes.error.generic": {
       "text": "Your vote could not be saved. Try again."
+    },
+    "votes.sign_in": {
+      "text": "Sign in to vote"
+    },
+    "votes.sign_in_help": {
+      "text": "Only signed-in accounts can vote in this poll. If you are using a guest account, it keeps its data when you sign in."
+    },
+    "votes.error.sign_in": {
+      "text": "Sign in to vote in this poll."
     }
   }
 }

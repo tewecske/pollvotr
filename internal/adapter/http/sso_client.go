@@ -90,7 +90,11 @@ func (h *authHandler) ssoCallback(writer http.ResponseWriter, request *http.Requ
 		h.ssoCallbackFailure(writer, request, guest, err)
 		return
 	}
-	h.finishSignIn(writer, request, recoveryLanguage(request), result.Session.ID, "/home")
+	destination := pollReturnPath(writer, request, h.dependencies)
+	if destination == "" {
+		destination = "/home"
+	}
+	h.finishSignIn(writer, request, recoveryLanguage(request), result.Session.ID, destination)
 }
 
 // ssoGuestUpgrade offers a signed-in guest one button that signs in at the
