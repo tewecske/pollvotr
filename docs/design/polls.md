@@ -1,8 +1,8 @@
 # Polls Design
 
 Product decisions and the data model for pollvotr's first version. The
-delivery plan is in [../plan.md](../plan.md). Decisions marked **(open)** wait
-for the owner.
+delivery plan is in [../plan.md](../plan.md). Owner answers of 2026-12-19
+are included.
 
 ## Decisions
 
@@ -17,7 +17,9 @@ poll types:
 - **Date poll**: proposed dates or date and time slots for an event. Every
   voter answers yes, maybe, or no for each slot.
 
-No groups, comments, notifications, or mail in the first version.
+No comments or notifications in the first version; the only mail is the
+retention warning. The template's groups stay but polls do not use them yet
+(a later "share with a group" may).
 
 ### Who creates and who votes
 
@@ -53,6 +55,7 @@ Set when creating a poll and changeable later:
 | Voter names | shown; anonymous | shown |
 | Deadline | none or a date and time | none |
 | Changing a vote | allowed until the poll closes; not allowed | allowed |
+| Who can vote | anyone with the link (guests too); signed-in accounts only | anyone with the link |
 
 - **Anonymous** hides voter names from everyone, the creator included.
   Votes still record the account (to allow one vote per account and vote
@@ -61,6 +64,11 @@ Set when creating a poll and changeable later:
 - A poll closes at its deadline or when the creator closes it. The creator can
   reopen a closed poll; reopening a poll whose deadline has passed requires a
   new deadline or none.
+- **Signed-in accounts only**: a guest or a visitor without an account sees
+  the poll and a "Sign in to vote" button instead of the vote form. A guest
+  signs in through the guest upgrade, keeping their data, and returns to the
+  poll. Switching an existing poll to signed-in only keeps the guests' votes
+  already cast; the results do not mark them.
 - The creator always sees the results, whatever the visibility setting.
   "After voting" means the voter sees the results after casting a vote (and on
   later visits).
@@ -103,15 +111,26 @@ Set when creating a poll and changeable later:
   `POLLVOTR_GUEST_RETENTION` that own nothing. It must also keep guests who
   created a poll or cast a vote: removing them would delete polls or change
   results.
-- Polls stay until their creator or an administrator deletes them. **(open)**
-  Remove polls automatically some time after they close (for example a year)?
+- A poll is deleted automatically one year after it closed (deadline or
+  manual close). An open poll without a deadline closes automatically one year
+  after its last vote or edit, so every poll eventually ends.
+- One month before the deletion (11 months after closing) the creator gets a
+  mail: the poll's title and link, the deletion date, and that reopening the
+  poll or extending its deadline cancels it. Guest creators have no email
+  address and get no mail. Reopening resets the warning.
+- A maintenance job (`poll_retention`, daily) closes idle polls, sends the
+  due warnings (recording `retention_warned_at`, so each poll gets one mail),
+  and deletes polls past one year; the administrator maintenance page shows
+  its runs like the template's other jobs. A failed mail is retried on the next
+  run, and a poll is never deleted unless its warning was sent at least 25
+  days earlier or its creator has no email address.
 
 ### Abuse
 
 - Anyone can make many guests from fresh browsers, so a public poll can be
   stuffed. The guest rate limit per client address is the only control; the
   poll page does not claim more. Polls needing trusted results should use
-  signed-in accounts. **(open)** Add a creator option "only signed-in voters"?
+  signed-in accounts, which the "signed-in accounts only" option enforces.
 - Poll creation is rate limited per account (for example 30 per hour).
 - Titles, descriptions, options, and names are user input rendered with
   `html/template`; no Markdown or HTML.
@@ -136,8 +155,11 @@ polls
   results       TEXT NOT NULL                  -- 'always' | 'after_vote' | 'after_close'
   anonymous     BOOLEAN NOT NULL DEFAULT FALSE
   vote_change   BOOLEAN NOT NULL DEFAULT TRUE
+  signed_in_only BOOLEAN NOT NULL DEFAULT FALSE
   deadline      BIGINT
   closed_at     BIGINT
+  last_activity_at BIGINT NOT NULL            -- last vote or edit; idle auto-close
+  retention_warned_at BIGINT
   created_at, updated_at BIGINT NOT NULL
   version       BIGINT NOT NULL DEFAULT 0
 
@@ -176,4 +198,5 @@ daylight saving time changes.
 | --- | --- |
 | Polls | `internal/service/poll*.go`, `internal/store/postgres/polls*.go`, `internal/adapter/http/poll*.go`, `templates/poll*.html`, catalogs `polls.json` |
 | Votes and results | `internal/service/vote*.go`, `internal/store/postgres/votes*.go`, `internal/adapter/http/vote*.go`, `templates/vote*.html`, catalogs `votes.json` |
+| Retention | `internal/service/poll_retention*.go`, its store queries, the maintenance job registration, mail text in catalogs `mail.json` |
 | Admin polls | `internal/adapter/http/admin_polls*.go`, admin templates and `admin.json` entries |
