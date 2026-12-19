@@ -1,6 +1,7 @@
 package httpadapter
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -37,6 +38,10 @@ func (h *authHandler) guestStart(writer http.ResponseWriter, request *http.Reque
 		theme = "light"
 	}
 	result, err := h.dependencies.GuestCreator.Create(request.Context(), requestOrigin(request), theme)
+	if errors.Is(err, service.ErrRateLimited) {
+		h.renderGuestRateLimited(writer, request, language)
+		return
+	}
 	if err != nil {
 		h.renderError(writer, request, http.StatusInternalServerError)
 		return
@@ -150,4 +155,28 @@ func (h *authHandler) renderGuestWithStatus(writer http.ResponseWriter, request 
 
 func (h *authHandler) renderGuestAlert(writer http.ResponseWriter, request *http.Request, kind string, language locale.Code, status int, form FormData, messageID string) {
 	h.renderGuestWithStatus(writer, request, kind, service.User{}, false, false, "", form, status, Alert{Level: "error", Message: h.translate(language, messageID)})
+}
+
+// renderGuestRateLimited shows the landing page with a 429 alert.
+func (h *authHandler) renderGuestRateLimited(writer http.ResponseWriter, request *http.Request, language locale.Code) {
+	labels, err := homeLabels(h.renderer, language)
+	if err != nil {
+		h.renderError(writer, request, http.StatusInternalServerError)
+		return
+	}
+	page := PageData{
+		Language:         string(language),
+		Title:            labels["home_title"],
+		Heading:          labels["home_heading"],
+		Description:      labels["home_description"],
+		Kind:             "home",
+		Template:         "home",
+		FragmentTemplate: "home-fragment",
+		CSRFToken:        csrfToken(request),
+		SignInURL:        mustLocalePath(language, "/sign-in"),
+		FormAction:       mustLocalePath(language, "/guest/start"),
+		Labels:           labels,
+		Alerts:           []Alert{{Level: "error", Message: labels["home_error_rate_limited"]}},
+	}
+	h.renderPageWithStatus(writer, request, page, http.StatusTooManyRequests)
 }

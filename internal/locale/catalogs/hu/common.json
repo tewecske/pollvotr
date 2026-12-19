@@ -16,6 +16,8 @@
     "home.create": {"text": "Szavazás létrehozása"},
     "home.sign_in": {"text": "Bejelentkezés"},
     "home.guest_banner": {"text": "Vendégfiókot használsz. Jelentkezz be, hogy tartósan megmaradjon."},
+    "home.account_heading": {"text": "Kezdőlap"},
+    "home.error.rate_limited": {"text": "Túl sok új vendégfiók készült a hálózatodról. Próbáld újra néhány perc múlva."},
     "nav.home": {"text": "Kezdőlap"},
     "nav.about": {"text": "Névjegy"},
     "nav.sign_in": {"text": "Bejelentkezés"},

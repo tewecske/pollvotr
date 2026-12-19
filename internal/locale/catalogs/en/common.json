@@ -16,6 +16,8 @@
     "home.create": {"text": "Create a poll"},
     "home.sign_in": {"text": "Sign in"},
     "home.guest_banner": {"text": "You are using a guest account. Sign in to keep it permanently."},
+    "home.account_heading": {"text": "Your home"},
+    "home.error.rate_limited": {"text": "Too many new guest accounts from your network. Try again in a few minutes."},
     "nav.home": {"text": "Home"},
     "nav.about": {"text": "About"},
     "nav.sign_in": {"text": "Sign in"},

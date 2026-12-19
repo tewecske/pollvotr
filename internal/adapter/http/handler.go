@@ -207,7 +207,7 @@ func homeLabels(renderer *PageRenderer, language locale.Code) (map[string]string
 		"home.title", "home.heading", "home.description", "home.intro",
 		"home.choice_heading", "home.choice_text", "home.date_heading", "home.date_text",
 		"home.link_heading", "home.link_text", "home.guest_heading", "home.guest_text",
-		"home.create", "home.sign_in", "home.guest_banner",
+		"home.create", "home.sign_in", "home.guest_banner", "home.account_heading", "home.error.rate_limited",
 	}
 	labels := make(map[string]string, len(ids))
 	for _, id := range ids {

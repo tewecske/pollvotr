@@ -56,7 +56,7 @@ func (h *authHandler) home(writer http.ResponseWriter, request *http.Request) {
 	page := PageData{
 		Language:         string(language),
 		Title:            labels["home_title"],
-		Heading:          labels["home_heading"],
+		Heading:          labels["home_account_heading"],
 		Description:      labels["home_description"],
 		Kind:             "home",
 		Template:         "home",
