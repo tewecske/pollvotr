@@ -83,6 +83,39 @@
     },
     "votes.error.sign_in": {
       "text": "Jelentkezz be, hogy szavazhass ebben a szavazásban."
+    },
+    "votes.form.time_zone": {
+      "text": "Az időpontok időzónája:"
+    },
+    "votes.form.date_hint": {
+      "text": "Válaszolj igennel, talán-nal vagy nemmel minden időpontra. A kihagyott időpontok nemnek számítanak."
+    },
+    "votes.slot.all_day": {
+      "text": "egész nap"
+    },
+    "votes.answer.yes": {
+      "text": "Igen"
+    },
+    "votes.answer.maybe": {
+      "text": "Talán"
+    },
+    "votes.answer.no": {
+      "text": "Nem"
+    },
+    "votes.results.col_slot": {
+      "text": "Időpont"
+    },
+    "votes.results.best": {
+      "text": "Legjobb"
+    },
+    "votes.results.by_voter": {
+      "text": "Válaszok szavazónként"
+    },
+    "votes.results.col_voter": {
+      "text": "Szavazó"
+    },
+    "votes.error.answers": {
+      "text": "Válaszolj igennel, talán-nal vagy nemmel minden időpontra."
     }
   }
 }

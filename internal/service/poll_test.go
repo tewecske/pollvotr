@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ type pollMemory struct {
 	polls   map[string]Poll
 	options map[int64][]PollOption
 	votes   map[[2]int64][]int64
+	answers map[[2]int64]map[int64]int
 	names   map[int64]string
 	nextID  int64
 }
@@ -22,6 +24,7 @@ func newPollMemory() *pollMemory {
 		polls:   map[string]Poll{},
 		options: map[int64][]PollOption{},
 		votes:   map[[2]int64][]int64{},
+		answers: map[[2]int64]map[int64]int{},
 		names:   map[int64]string{},
 		nextID:  1,
 	}
@@ -81,6 +84,55 @@ func (m *pollMemory) Tally(_ context.Context, pollID int64, withNames bool) (Pol
 				option.Voters = append(option.Voters, m.names[key[1]])
 			}
 			tally.Options[id] = option
+		}
+	}
+	return tally, nil
+}
+
+func (m *pollMemory) FindAnswers(_ context.Context, pollID, userID int64) (map[int64]int, bool, error) {
+	answers, ok := m.answers[[2]int64{pollID, userID}]
+	return answers, ok, nil
+}
+
+func (m *pollMemory) SaveAnswers(_ context.Context, pollID, userID int64, answers map[int64]int, _ int64, allowChange bool) error {
+	key := [2]int64{pollID, userID}
+	if _, ok := m.answers[key]; ok && !allowChange {
+		return ErrVoteChangeNotAllowed
+	}
+	m.answers[key] = answers
+	m.votes[key] = nil
+	for id := range answers {
+		m.votes[key] = append(m.votes[key], id)
+	}
+	return nil
+}
+
+func (m *pollMemory) TallyAnswers(_ context.Context, pollID int64, withNames bool) (DateTally, error) {
+	tally := DateTally{Options: map[int64]SlotTally{}}
+	keys := make([][2]int64, 0, len(m.answers))
+	for key := range m.answers {
+		if key[0] == pollID {
+			keys = append(keys, key)
+		}
+	}
+	sort.Slice(keys, func(i, j int) bool { return keys[i][1] < keys[j][1] })
+	for _, key := range keys {
+		tally.Voters++
+		ballot := DateBallot{Name: m.names[key[1]], Answers: m.answers[key]}
+		for id, answer := range m.answers[key] {
+			counted := tally.Options[id]
+			switch answer {
+			case AnswerYes:
+				counted.Yes++
+			case AnswerMaybe:
+				counted.Maybe++
+			default:
+				counted.No++
+			}
+			tally.Options[id] = counted
+		}
+		if withNames {
+			tally.Ballots = append(tally.Ballots, ballot)
 		}
 	}
 	return tally, nil

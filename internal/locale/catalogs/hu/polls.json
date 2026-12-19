@@ -218,6 +218,48 @@
     },
     "polls.manage.reopen_help": {
       "text": "A határidő lejárt: adj meg újat, vagy hagyd üresen, ha határidő nélkül nyitod újra."
+    },
+    "polls.form.kind": {
+      "text": "A szavazás típusa"
+    },
+    "polls.form.kind_choice": {
+      "text": "Választásos szavazás"
+    },
+    "polls.form.kind_date": {
+      "text": "Időpont-szavazás"
+    },
+    "polls.form.title_date": {
+      "text": "Esemény neve"
+    },
+    "polls.form.time_zone": {
+      "text": "Időzóna"
+    },
+    "polls.form.time_zone_help": {
+      "text": "IANA név, például Europe/Budapest. Minden időpont ebben a zónában van; minden időponttal együtt megjelenik."
+    },
+    "polls.form.slots": {
+      "text": "Dátumok és időpontok"
+    },
+    "polls.form.slots_help": {
+      "text": "Adj meg 1–30 időpontot. Egy időpont dátum, vagy dátum kezdési idővel és elhagyható befejezési idővel. A felesleges sorokat hagyd üresen."
+    },
+    "polls.form.slot": {
+      "text": "Időpont"
+    },
+    "polls.form.slot_date": {
+      "text": "Időpont dátuma"
+    },
+    "polls.form.slot_start": {
+      "text": "Időpont kezdete"
+    },
+    "polls.form.slot_end": {
+      "text": "Időpont vége"
+    },
+    "polls.error.slots": {
+      "text": "Adj meg 1–30 különböző időpontot: dátumot, elhagyható kezdési idővel és az után következő befejezési idővel."
+    },
+    "polls.error.time_zone": {
+      "text": "Adj meg érvényes időzóna-nevet, például Europe/Budapest."
     }
   }
 }

@@ -12,16 +12,41 @@
 
 {{define "poll-new-content"}}
   {{with .PollForm}}
+  <nav class="tabs tabs-border mt-6" aria-label="{{$.Labels.polls_form_kind}}">
+    <a class="tab{{if not .IsDate}} tab-active{{end}}" href="{{.ChoiceURL}}"{{if not .IsDate}} aria-current="page"{{end}} data-testid="poll-kind-choice">{{$.Labels.polls_form_kind_choice}}</a>
+    <a class="tab{{if .IsDate}} tab-active{{end}}" href="{{.DateURL}}"{{if .IsDate}} aria-current="page"{{end}} data-testid="poll-kind-date">{{$.Labels.polls_form_kind_date}}</a>
+  </nav>
   <form class="mt-6 grid max-w-3xl gap-6" method="post" action="{{.Action}}" data-testid="poll-form">
     <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+    {{if .IsDate}}<input type="hidden" name="kind" value="date">{{end}}
     <fieldset class="fieldset">
-      <label class="fieldset-legend" for="poll-title">{{$.Labels.polls_form_title}}</label>
+      <label class="fieldset-legend" for="poll-title">{{if .IsDate}}{{$.Labels.polls_form_title_date}}{{else}}{{$.Labels.polls_form_title}}{{end}}</label>
       <input id="poll-title" class="input w-full" name="title" required maxlength="200" value="{{$.Form.Value "title"}}">
     </fieldset>
     <fieldset class="fieldset">
       <label class="fieldset-legend" for="poll-description">{{$.Labels.polls_form_description}}</label>
       <textarea id="poll-description" class="textarea w-full" name="description" rows="3" maxlength="2000">{{$.Form.Value "description"}}</textarea>
     </fieldset>
+    {{if .IsDate}}
+    <fieldset class="fieldset">
+      <label class="fieldset-legend" for="poll-time-zone">{{$.Labels.polls_form_time_zone}}</label>
+      <input id="poll-time-zone" class="input w-full" name="time_zone" required maxlength="64" value="{{.TimeZone}}" aria-describedby="poll-time-zone-help"{{if .DetectZone}} data-detect-zone{{end}}>
+      <p id="poll-time-zone-help" class="label">{{$.Labels.polls_form_time_zone_help}}</p>
+    </fieldset>
+    <fieldset class="fieldset" aria-describedby="poll-slots-help">
+      <legend class="fieldset-legend">{{$.Labels.polls_form_slots}}</legend>
+      <p id="poll-slots-help" class="label">{{$.Labels.polls_form_slots_help}}</p>
+      <div class="grid gap-2">
+        {{range .Slots}}
+        <div class="grid grid-cols-3 gap-2" role="group" aria-label="{{$.Labels.polls_form_slot}} {{.Number}}">
+          <input id="poll-slot-date-{{.Number}}" class="input w-full" type="date" name="slot_date" aria-label="{{$.Labels.polls_form_slot_date}} {{.Number}}" value="{{.Date}}">
+          <input id="poll-slot-start-{{.Number}}" class="input w-full" type="time" name="slot_start" aria-label="{{$.Labels.polls_form_slot_start}} {{.Number}}" value="{{.Start}}">
+          <input id="poll-slot-end-{{.Number}}" class="input w-full" type="time" name="slot_end" aria-label="{{$.Labels.polls_form_slot_end}} {{.Number}}" value="{{.End}}">
+        </div>
+        {{end}}
+      </div>
+    </fieldset>
+    {{else}}
     <fieldset class="fieldset" aria-describedby="poll-options-help">
       <legend class="fieldset-legend">{{$.Labels.polls_form_options}}</legend>
       <p id="poll-options-help" class="label">{{$.Labels.polls_form_options_help}}</p>
@@ -47,6 +72,7 @@
       <input id="poll-max-choices" class="input w-40" type="number" name="max_choices" min="2" max="30" value="{{.MaxChoices}}" aria-describedby="poll-max-help">
       <p id="poll-max-help" class="label">{{$.Labels.polls_form_max_help}}</p>
     </fieldset>
+    {{end}}
     {{template "poll-settings-fields" $}}
     <div><button class="btn btn-primary" type="submit" data-testid="poll-submit">{{$.Labels.polls_form_submit}}</button></div>
   </form>
@@ -229,6 +255,20 @@
       {{if .View.HasVoted}}<p>{{$.Labels.votes_form_voted}}</p>{{end}}
       <form class="grid gap-4" method="post" action="{{.VoteURL}}" data-testid="vote-form">
         <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+        {{if .IsDate}}
+        <p class="text-sm text-base-content/70" data-testid="poll-time-zone">{{$.Labels.votes_form_time_zone}} {{.TimeZone}}</p>
+        <p>{{$.Labels.votes_form_date_hint}}</p>
+        {{range .Slots}}
+        <fieldset class="fieldset" data-testid="slot-answer">
+          <legend class="fieldset-legend">{{.Label}}</legend>
+          <div class="join">
+            <input class="join-item btn btn-sm" type="radio" name="answer_{{.ID}}" value="yes" aria-label="{{$.Labels.votes_answer_yes}}"{{if eq .Mine 2}} checked{{end}}>
+            <input class="join-item btn btn-sm" type="radio" name="answer_{{.ID}}" value="maybe" aria-label="{{$.Labels.votes_answer_maybe}}"{{if eq .Mine 1}} checked{{end}}>
+            <input class="join-item btn btn-sm" type="radio" name="answer_{{.ID}}" value="no" aria-label="{{$.Labels.votes_answer_no}}"{{if eq .Mine 0}} checked{{end}}>
+          </div>
+        </fieldset>
+        {{end}}
+        {{else}}
         <fieldset class="fieldset">
           <legend class="fieldset-legend">{{.Hint}}</legend>
           {{range .View.Options}}
@@ -238,6 +278,7 @@
           </label>
           {{end}}
         </fieldset>
+        {{end}}
         {{if .View.NeedsName}}
         <fieldset class="fieldset">
           <label class="fieldset-legend" for="vote-name">{{$.Labels.votes_form_name}}</label>
@@ -256,7 +297,37 @@
   <section class="card card-border bg-base-100 shadow-sm mt-6 max-w-3xl" aria-labelledby="results-heading" data-testid="poll-results">
     <div class="card-body">
       <h2 id="results-heading" class="card-title">{{$.Labels.votes_results_heading}}</h2>
-      {{if .View.ShowResults}}
+      {{if and .View.ShowResults .IsDate}}
+        <p data-testid="poll-total">{{.Total}}</p>
+        <p class="text-sm text-base-content/70">{{$.Labels.votes_form_time_zone}} {{.TimeZone}}</p>
+        <div class="overflow-x-auto">
+          <table class="table" data-testid="slot-results">
+            <caption class="sr-only">{{$.Labels.votes_results_heading}}</caption>
+            <thead><tr><th scope="col">{{$.Labels.votes_results_col_slot}}</th><th scope="col">{{$.Labels.votes_answer_yes}}</th><th scope="col">{{$.Labels.votes_answer_maybe}}</th><th scope="col">{{$.Labels.votes_answer_no}}</th></tr></thead>
+            <tbody>
+              {{range .Slots}}
+              <tr data-testid="slot-result"{{if .Best}} class="bg-success/10" data-best{{end}}>
+                <th scope="row">{{.Label}}{{if .Best}} <span class="badge badge-success badge-sm" data-testid="slot-best">{{$.Labels.votes_results_best}}</span>{{end}}</th>
+                <td>{{.Yes}}</td><td>{{.Maybe}}</td><td>{{.No}}</td>
+              </tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
+        {{if and .View.ShowNames .Ballots}}
+        <h3 class="mt-4 font-semibold">{{$.Labels.votes_results_by_voter}}</h3>
+        <div class="overflow-x-auto">
+          <table class="table table-sm" data-testid="ballot-table">
+            <thead><tr><th scope="col">{{$.Labels.votes_results_col_voter}}</th>{{range .Slots}}<th scope="col">{{.Label}}</th>{{end}}</tr></thead>
+            <tbody>
+              {{range .Ballots}}
+              <tr data-testid="ballot-row"><th scope="row">{{if .Name}}{{.Name}}{{else}}{{$.Labels.votes_results_no_name}}{{end}}</th>{{range .Cells}}<td><span class="badge badge-sm {{.Class}}">{{.Text}}</span></td>{{end}}</tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
+        {{end}}
+      {{else if .View.ShowResults}}
         <p data-testid="poll-total">{{.Total}}</p>
         <ul class="grid gap-4">
           {{range .Results}}

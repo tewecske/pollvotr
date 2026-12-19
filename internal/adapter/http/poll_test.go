@@ -290,3 +290,115 @@ func TestVoteNeedsCSRFToken(t *testing.T) {
 		t.Fatalf("vote without CSRF token = %d, want 403 and no vote", response.Code)
 	}
 }
+
+func TestCreateDatePollForm(t *testing.T) {
+	handler, _, polls, _ := pollTestRouter(t)
+	response := csrfRequest(t, handler, http.MethodGet, "/en/polls/new?kind=date", nil, pollSession)
+	body := response.Body.String()
+	for _, want := range []string{`name="kind" value="date"`, `name="time_zone"`, "data-detect-zone", `type="date"`, `type="time"`, "Event title"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("date form missing %q", want)
+		}
+	}
+	if response.Code != http.StatusOK || strings.Count(body, `name="slot_date"`) != 10 || strings.Contains(body, `name="option"`) {
+		t.Fatalf("date form = %d, want ten slot rows and no option inputs", response.Code)
+	}
+
+	csrf := csrfCookie(t, handler)
+	values := url.Values{
+		"_csrf": {csrf.Value}, "kind": {"date"}, "title": {"Meeting"}, "time_zone": {"Europe/Budapest"},
+		"slot_date": {"2027-03-01", "2027-03-02", ""}, "slot_start": {"", "18:00", ""}, "slot_end": {"", "19:30", ""},
+	}
+	response = csrfRequest(t, handler, http.MethodPost, "/en/polls", values, csrf, pollSession)
+	if response.Code != http.StatusSeeOther {
+		t.Fatalf("create date poll = %d, want redirect", response.Code)
+	}
+	got := polls.created
+	if got.Kind != service.PollKindDate || got.TimeZone != "Europe/Budapest" || len(got.Slots) != 3 || got.Slots[1] != (service.SlotInput{Date: "2027-03-02", Start: "18:00", End: "19:30"}) {
+		t.Fatalf("create input = %+v", got)
+	}
+
+	polls.err = service.ErrInvalidPollSlots
+	response = csrfRequest(t, handler, http.MethodPost, "/en/polls", values, csrf, pollSession)
+	body = response.Body.String()
+	if response.Code != http.StatusUnprocessableEntity || !strings.Contains(body, "Enter 1 to 30 different slots") || !strings.Contains(body, `value="2027-03-02"`) || !strings.Contains(body, `value="Europe/Budapest"`) || strings.Contains(body, "data-detect-zone") {
+		t.Fatalf("invalid slots = %d, want 422 keeping the submitted slots and zone", response.Code)
+	}
+	polls.err = service.ErrInvalidPollTimeZone
+	response = csrfRequest(t, handler, http.MethodPost, "/en/polls", values, csrf, pollSession)
+	if response.Code != http.StatusUnprocessableEntity || !strings.Contains(response.Body.String(), "valid time zone") {
+		t.Fatalf("invalid zone = %d, want 422 with the message", response.Code)
+	}
+}
+
+func dateView() service.PollView {
+	options := []service.PollOption{
+		{ID: 21, SlotDate: "2027-03-01"},
+		{ID: 22, SlotDate: "2027-03-02", StartsAt: "18:00", EndsAt: "19:30"},
+	}
+	return service.PollView{
+		Poll:      service.Poll{ID: 2, Slug: "7XK2M9QRT4VW8B3N", Kind: service.PollKindDate, Title: "Meeting", TimeZone: "Europe/Budapest", VoteChange: true},
+		Options:   options,
+		CanVote:   true,
+		ShowNames: true, ShowResults: true, Voters: 1,
+		MyAnswers: map[int64]int{22: service.AnswerMaybe},
+		Slots: []service.SlotResult{
+			{Option: options[0], Yes: 0, No: 1},
+			{Option: options[1], Maybe: 1, Best: true, Mine: service.AnswerMaybe},
+		},
+		Ballots: []service.BallotRow{{Name: "Ann", Answers: []int{service.AnswerNo, service.AnswerMaybe}}},
+	}
+}
+
+func TestDatePollPage(t *testing.T) {
+	handler, _, _, votes := pollTestRouter(t)
+	votes.view = dateView()
+	body := csrfRequest(t, handler, http.MethodGet, "/en/p/7XK2M9QRT4VW8B3N", nil, pollSession).Body.String()
+	for _, want := range []string{
+		"Europe/Budapest", "2027-03-01 (all day)", "2027-03-02 18:00–19:30", `name="answer_21" value="yes"`,
+		`name="answer_22" value="maybe" aria-label="Maybe" checked`, `name="answer_21" value="no" aria-label="No" checked`,
+		`data-testid="slot-best"`, `data-testid="ballot-row"`, "Ann", "Voters: 1",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("date poll page missing %q", want)
+		}
+	}
+	if strings.Contains(body, `name="option"`) {
+		t.Error("date poll page shows choice inputs")
+	}
+
+	votes.view.Poll.Anonymous, votes.view.ShowNames, votes.view.Ballots = true, false, nil
+	body = csrfRequest(t, handler, http.MethodGet, "/en/p/7XK2M9QRT4VW8B3N", nil, pollSession).Body.String()
+	if strings.Contains(body, "Ann") || strings.Contains(body, `data-testid="ballot-table"`) || !strings.Contains(body, `data-testid="slot-results"`) {
+		t.Error("anonymous date poll lists voters or lacks the summary table")
+	}
+}
+
+func TestDatePollVoteParsesAnswers(t *testing.T) {
+	handler, dependencies, _, votes := pollTestRouter(t)
+	dependencies.GuestCreator = &httpGuestCreatorStub{result: service.GuestSessionResult{
+		User: service.User{ID: 77, IsGuest: true}, Session: service.Session{ID: "guest-session", UserID: 77},
+	}}
+	handler = NewRouterWithServices(dependencies)
+	csrf := csrfCookie(t, handler)
+	values := url.Values{"_csrf": {csrf.Value}, "display_name": {"Zoe"}, "answer_21": {"yes"}, "answer_22": {"maybe"}, "answer_23": {"no"}}
+	response := csrfRequest(t, handler, http.MethodPost, "/en/p/7XK2M9QRT4VW8B3N/vote", values, csrf)
+	if response.Code != http.StatusSeeOther || len(votes.cast) != 1 {
+		t.Fatalf("vote = %d with %d casts, want redirect and one vote", response.Code, len(votes.cast))
+	}
+	answers := votes.cast[0].Answers
+	if len(answers) != 3 || answers[21] != service.AnswerYes || answers[22] != service.AnswerMaybe || answers[23] != service.AnswerNo {
+		t.Fatalf("answers = %v", answers)
+	}
+
+	votes.view = dateView()
+	votes.castErr = service.ErrInvalidBallot
+	values.Set("answer_21", "perhaps")
+	response = csrfRequest(t, handler, http.MethodPost, "/en/p/7XK2M9QRT4VW8B3N/vote", values, csrf, pollSession)
+	if got := votes.cast[len(votes.cast)-1].Answers[21]; got >= 0 {
+		t.Errorf("unknown answer parsed as %d, want a rejected value", got)
+	}
+	if response.Code != http.StatusUnprocessableEntity || !strings.Contains(response.Body.String(), "Answer yes, maybe, or no for each slot.") {
+		t.Fatalf("invalid answer = %d, want 422 with the message", response.Code)
+	}
+}
